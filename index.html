@@ -691,7 +691,7 @@ function balRegX(group, id, label, get, set) { BAL.push({ id, group, label, def:
   ['enemy', 'en_hp', '기본 체력', 18], ['enemy', 'en_hpTime', '시간당 체력 증가(초당)', 0.1], ['enemy', 'en_hpLevel', '내 레벨당 체력 증가', 2], ['enemy', 'en_hpTier', '보스 처치 단계당 체력 증가율 (0.3 = +30%)', 0.26],
   ['enemy', 'en_dmg', '접촉 피해', 5], ['enemy', 'en_dmgTier', '단계당 접촉 피해 증가', 1.3],
   ['enemy', 'en_speed', '기본 속도', 40], ['enemy', 'en_speedTime', '시간당 속도 증가(초당)', 0.12], ['enemy', 'en_speedTier', '단계당 속도 증가율', 0.05], ['enemy', 'en_slow', '얼었을 때 속도 배율', 0.4],
-  ['enemy', 'en_spawn', '등장 간격(초) 시작값', 1.3],
+  ['enemy', 'en_spawn', '등장 간격(초) 시작값', 1.3], ['enemy', 'en_spawnMul', '등장 간격 배율 (1.5 = 몹 수 2/3)', 1.5], ['enemy', 'en_capMul', '동시 등장 수 배율', 0.67], ['enemy', 'en_hpMul', '체력 배율 (몹 수를 줄인 만큼 더 단단하게)', 1.5],
   ['boss', 'boss_hp', '1번째 보스 체력', 180], ['boss', 'boss_hpStep', '다음 보스마다 체력 증가', 135], ['boss', 'boss_hpLevel', '내 레벨당 체력 증가', 12], ['boss', 'boss_lastMul', '최종 보스 체력 배율', 1.5],
   ['boss', 'boss_dmg', '1번째 보스 접촉 피해', 11], ['boss', 'boss_dmgStep', '다음 보스마다 피해 증가', 2.5], ['boss', 'boss_speed', '1번째 보스 속도', 40], ['boss', 'boss_speedStep', '다음 보스마다 속도 증가', 4],
 ].forEach(([g, id, label, def]) => balReg(g, id, label, def));
@@ -1299,7 +1299,7 @@ function showTitle() {
     '<div class="btns"><div class="btn" data-act="modes">게임 시작</div><div class="btn alt" data-act="ranks">🏅 등급 선택</div></div>' +
     '<div class="btns" style="margin-top:calc(1.4 * var(--u))"><div class="btn sm alt" data-act="shop">⭐ 성장 상점</div><div class="btn sm alt" data-act="gear">🎒 장비 (' + META.gear.bag.length + ')</div><div class="btn sm alt" data-act="chars">🧙 캐릭터</div><div class="btn sm alt" data-act="vocab">📖 단어장 (' + WORDS.length + '개)</div><div class="btn sm alt" data-act="sync">' + (SYNC.uid ? '☁️ ' + esc(SYNC.id) : '☁️ 계정 동기화') + '</div><div class="btn sm alt" data-act="backup">💾 백업·옮기기</div><div class="btn sm alt" data-act="help">❓ 방법</div></div>' +
     (STORAGE_OK ? '' : '<p style="color:#ffb703;font-size:calc(1.6 * var(--u));margin-top:calc(1 * var(--u))">⚠ 이 방식으로 연 화면에서는 기록이 저장되지 않아요. 💾 백업으로 옮기거나 파일을 직접 크롬으로 열어 주세요.</p>') +
-    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v46 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
+    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v47 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
   onTitle = true;
 }
 // ---------- 관리자 화면 ----------
@@ -1346,7 +1346,7 @@ function extraPreview(group) {
     h += '</table><small>카드 최대 레벨: 공격력 8 · 방어도 5 · 체력 8 · 이동 5</small>';
   } else if (group === 'enemy') {
     h += '<table class="ptab"><tr><th>보스 처치</th><th>체력 (0초/5분/10분)</th><th>접촉 피해</th><th>속도 (5분)</th></tr>';
-    for (let T = 0; T < BOSS_GOAL; T++) h += '<tr><td>' + T + '마리</td><td>' + [0, 300, 600].map(t => Math.round((B.en_hp + t * B.en_hpTime + 8 * B.en_hpLevel) * (1 + B.en_hpTier * T))).join(' / ') + '</td><td>' + f1(B.en_dmg + B.en_dmgTier * T) + '</td><td>' + Math.round(Math.min(95 + 6 * T, (B.en_speed + 10 + 300 * B.en_speedTime) * (1 + B.en_speedTier * T))) + '</td></tr>';
+    for (let T = 0; T < BOSS_GOAL; T++) h += '<tr><td>' + T + '마리</td><td>' + [0, 300, 600].map(t => Math.round((B.en_hp + t * B.en_hpTime + 8 * B.en_hpLevel) * (1 + B.en_hpTier * T) * B.en_hpMul)).join(' / ') + '</td><td>' + f1(B.en_dmg + B.en_dmgTier * T) + '</td><td>' + Math.round(Math.min(95 + 6 * T, (B.en_speed + 10 + 300 * B.en_speedTime) * (1 + B.en_speedTier * T))) + '</td></tr>';
     h += '</table><small>(내 레벨 8 기준, 브론즈 등급. 등급 배율은 🏅 등급 칸에서 조절)</small>';
   } else if (group === 'boss') {
     h += '<table class="ptab"><tr><th>보스</th><th>체력 (레벨 8)</th><th>접촉 피해</th><th>속도</th></tr>';
@@ -2013,7 +2013,7 @@ overlay.addEventListener('click', e => {
     if (!list.length) { setMsg('아직 입력한 단어가 없어요.'); return; }
     const words = list.join(', ');
     const text = t.dataset.mode === 'ask'
-      ? '아래는 우리 아이가 이미 학습한 영어 단어 ' + list.length + '개야. 이 단어들은 모두 제외하고, 초등학생 수준 영어 단어 20개를 새로 추천해줘. 한 줄에 하나씩 "영어,뜻(한글)" 형식으로 써줘. (예: cat,고양이)\n\n[이미 학습한 단어]\n' + words
+      ? '아래는 이미 학습한 영어 단어 ' + list.length + '개야. 이 단어들은 모두 제외하고, 초등학생 수준 영어 단어 20개를 새로 추천해줘. 한 줄에 하나씩 "영어,뜻(한글)" 형식으로 써줘. (예: cat,고양이)\n\n[이미 학습한 단어]\n' + words
       : words;
     const done = ok => { if (ok) setMsg('✅ 단어 ' + list.length + '개를 복사했어요! AI 채팅창에 붙여넣기 하세요.'); else { const box = document.getElementById('v-copybox') || document.createElement('textarea'); box.id = 'v-copybox'; box.readOnly = true; box.value = text; box.style.cssText = 'width:100%;height:6em;margin-top:.5em'; const vl = document.querySelector('.vlist'); if (vl && !box.parentNode) vl.parentNode.insertBefore(box, vl.nextSibling); box.focus(); box.select(); setMsg('복사가 막혀 있어요. 아래 칸을 길게 눌러/선택해서 복사하세요.'); } };
     const fb = () => { let ok = false; try { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); } catch (e) {} done(ok); };
@@ -2481,8 +2481,8 @@ function update(dt) {
   G.spawnT -= dt;
   const T = G.bossKills;   // 보스를 잡을 때마다 일반 몹이 한 단계씩 강해짐 (체력·공격·속도·크기·수가 늘고 색도 달라짐)
   const RKm = RANKS[G.rank || 0];   // 선택한 등급에 따른 적 강화
-  if (G.spawnT <= 0 && G.enemies.length < Math.round((50 + 4 * T) * RKm.cap)) {
-    G.spawnT = Math.max(0.2, (B.en_spawn - G.time / 150 - G.level * 0.02) * (1 - 0.06 * T) * RKm.spawn);
+  if (G.spawnT <= 0 && G.enemies.length < Math.round((50 + 4 * T) * RKm.cap * B.en_capMul)) {
+    G.spawnT = Math.max(0.2, (B.en_spawn - G.time / 150 - G.level * 0.02) * (1 - 0.06 * T) * RKm.spawn) * B.en_spawnMul;   // 몹 수는 2/3로, 대신 체력은 아래에서 늘림
     const side = Math.floor(Math.random() * 4);
     let x, y;
     if (side === 0) { x = rand(0, W); y = -20; }
@@ -2491,7 +2491,7 @@ function update(dt) {
     else { x = -20; y = rand(0, H); }
     G.enemies.push({
       x, y, r: rand(12, 17) + 1.2 * T, flash: 0, orbCd: 0, tier: T,
-      hp: (B.en_hp + G.time * B.en_hpTime + G.level * B.en_hpLevel) * (1 + B.en_hpTier * T) * RKm.hp,
+      hp: (B.en_hp + G.time * B.en_hpTime + G.level * B.en_hpLevel) * (1 + B.en_hpTier * T) * RKm.hp * B.en_hpMul,
       dmg: (B.en_dmg + B.en_dmgTier * T) * RKm.dmg,
       speed: Math.min(95 + 6 * T, (B.en_speed + rand(0, 20) + G.time * B.en_speedTime) * (1 + B.en_speedTier * T)) * RKm.spd,
     });
