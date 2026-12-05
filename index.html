@@ -1299,7 +1299,7 @@ function showTitle() {
     '<div class="btns"><div class="btn" data-act="modes">게임 시작</div><div class="btn alt" data-act="ranks">🏅 등급 선택</div></div>' +
     '<div class="btns" style="margin-top:calc(1.4 * var(--u))"><div class="btn sm alt" data-act="shop">⭐ 성장 상점</div><div class="btn sm alt" data-act="gear">🎒 장비 (' + META.gear.bag.length + ')</div><div class="btn sm alt" data-act="chars">🧙 캐릭터</div><div class="btn sm alt" data-act="vocab">📖 단어장 (' + WORDS.length + '개)</div><div class="btn sm alt" data-act="sync">' + (SYNC.uid ? '☁️ ' + esc(SYNC.id) : '☁️ 계정 동기화') + '</div><div class="btn sm alt" data-act="backup">💾 백업·옮기기</div><div class="btn sm alt" data-act="help">❓ 방법</div></div>' +
     (STORAGE_OK ? '' : '<p style="color:#ffb703;font-size:calc(1.6 * var(--u));margin-top:calc(1 * var(--u))">⚠ 이 방식으로 연 화면에서는 기록이 저장되지 않아요. 💾 백업으로 옮기거나 파일을 직접 크롬으로 열어 주세요.</p>') +
-    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v45 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
+    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v46 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
   onTitle = true;
 }
 // ---------- 관리자 화면 ----------
@@ -1944,6 +1944,8 @@ function showVocab(msg, warn) {
     '<div class="vlist">' + rows + '</div>' +
     '<textarea id="v-bulk" placeholder="한꺼번에 추가(선택한 날짜에 들어가요): 한 줄에 하나씩 &quot;영어,뜻&quot;&#10;예) cat,고양이"></textarea>' +
     '<div class="btns"><div class="btn sm alt" data-act="import">한꺼번에 추가</div>' +
+    '<div class="btn sm alt" data-act="v-copy" data-mode="words">📋 전체 단어 복사</div>' +
+    '<div class="btn sm alt" data-act="v-copy" data-mode="ask">📋 AI 요청문 복사</div>' +
     '<div class="btn sm" data-act="back">← 돌아가기</div></div></div>');
   if (warn) {   // 방금 입력한 내용을 그대로 다시 채워 줌
     const ien = document.getElementById(warn.edit ? 'e-en' : 'v-en'), iko = document.getElementById(warn.edit ? 'e-ko' : 'v-ko');
@@ -2006,6 +2008,18 @@ overlay.addEventListener('click', e => {
     return;
   }
   if (act === 'vocab') { showVocab(''); return; }
+  if (act === 'v-copy') {   // 지금까지 입력한 영어 단어 전체를 복사 (AI에게 "이 단어 빼고 추천해줘" 하려고)
+    const list = WORDS.map(w => w.en.trim()).filter(Boolean), setMsg = m => { const el = document.getElementById('v-msg'); if (el) el.textContent = m; };
+    if (!list.length) { setMsg('아직 입력한 단어가 없어요.'); return; }
+    const words = list.join(', ');
+    const text = t.dataset.mode === 'ask'
+      ? '아래는 우리 아이가 이미 학습한 영어 단어 ' + list.length + '개야. 이 단어들은 모두 제외하고, 초등학생 수준 영어 단어 20개를 새로 추천해줘. 한 줄에 하나씩 "영어,뜻(한글)" 형식으로 써줘. (예: cat,고양이)\n\n[이미 학습한 단어]\n' + words
+      : words;
+    const done = ok => { if (ok) setMsg('✅ 단어 ' + list.length + '개를 복사했어요! AI 채팅창에 붙여넣기 하세요.'); else { const box = document.getElementById('v-copybox') || document.createElement('textarea'); box.id = 'v-copybox'; box.readOnly = true; box.value = text; box.style.cssText = 'width:100%;height:6em;margin-top:.5em'; const vl = document.querySelector('.vlist'); if (vl && !box.parentNode) vl.parentNode.insertBefore(box, vl.nextSibling); box.focus(); box.select(); setMsg('복사가 막혀 있어요. 아래 칸을 길게 눌러/선택해서 복사하세요.'); } };
+    const fb = () => { let ok = false; try { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); } catch (e) {} done(ok); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => done(true), fb); else fb();
+    return;
+  }
   if (act === 'back' || act === 'title') { showTitle(); return; }
   if (act === 'help') { showHelp(); return; }
   if (act === 'admin') { if (ADMIN) showAdmin(''); else showAdminLogin(''); return; }
