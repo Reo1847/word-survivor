@@ -6,6 +6,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1b1b2f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
 <title>단어 서바이버</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -142,6 +144,50 @@ input,textarea{font-family:inherit;font-size:calc(1.8 * var(--u));padding:calc(.
 .vrow input.e1{width:calc(20 * var(--u))}.vrow input.e2{flex:1;min-width:0}
 textarea{width:calc(60 * var(--u));height:calc(5.5 * var(--u));resize:none;display:block;margin:0 auto calc(.8 * var(--u))}
 .list{background:rgba(255,255,255,.12);border-radius:calc(1.2 * var(--u));padding:calc(1.2 * var(--u)) calc(2.5 * var(--u));margin:calc(1 * var(--u)) auto calc(2 * var(--u));font-size:calc(1.9 * var(--u));max-width:calc(60 * var(--u))}
+
+/* ===== v48 스킨: 폰트·색·버튼·카드·패널 다듬기 (위의 기본 스타일을 덮어씀) ===== */
+:root{--gold1:#ffe98a;--gold2:#ffbe1f;--goldD:#b57d00;--ink:#2a2140;--glass:rgba(255,255,255,.10);--glassB:rgba(255,255,255,.22)}
+html,body{font-family:"Gowun Dodum","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+.panel h1,.panel h2,.btn,.sbuy,.card .nm,.stat b,.dbox h3,.wchip,.stars,.card .lv,.badge,.key,#ultBtn{font-family:"Jua","Gowun Dodum","Malgun Gothic",sans-serif;font-weight:400;letter-spacing:.01em}
+.panel{text-shadow:0 1px 2px rgba(10,5,40,.45)}
+.panel h1{color:#ffe066;-webkit-text-stroke:calc(.55 * var(--u)) #6a3200;paint-order:stroke fill;text-shadow:0 calc(.45 * var(--u)) 0 #6a3200,0 calc(.2 * var(--u)) calc(1.8 * var(--u)) rgba(255,190,40,.7)}
+.panel h2{color:#fff6cf;-webkit-text-stroke:calc(.4 * var(--u)) #3a2a7a;paint-order:stroke fill;text-shadow:0 calc(.3 * var(--u)) 0 #3a2a7a,0 calc(.1 * var(--u)) calc(1.2 * var(--u)) rgba(150,120,255,.6)}
+/* 배경: 은은하게 움직이는 오로라 + 반짝이는 별 */
+#overlay.solid{background:radial-gradient(2px 2px at 12% 22%,#fff,transparent),radial-gradient(1.5px 1.5px at 28% 68%,#fff9,transparent),radial-gradient(2px 2px at 44% 12%,#fff,transparent),radial-gradient(1.5px 1.5px at 63% 80%,#fff8,transparent),radial-gradient(2px 2px at 78% 30%,#fff,transparent),radial-gradient(1.5px 1.5px at 90% 62%,#fff9,transparent),radial-gradient(1.5px 1.5px at 6% 86%,#fff8,transparent),radial-gradient(60% 45% at 15% 85%,rgba(255,110,170,.22),transparent 70%),radial-gradient(55% 45% at 88% 12%,rgba(80,200,255,.22),transparent 70%),radial-gradient(circle at 50% 30%,#3b3f9c 0%,#1a1d55 55%,#090b27 100%);background-size:100% 100%;animation:aurora 14s ease-in-out infinite alternate}
+@keyframes aurora{from{background-position:0 0,0 0,0 0,0 0,0 0,0 0,0 0,0 0,0 0,0 0}to{background-position:0 0,0 0,0 0,0 0,0 0,0 0,0 0,3% -4%,-4% 3%,0 0}}
+/* 버튼: 광택 + 테두리 + 눌림 */
+.btn{position:relative;background:linear-gradient(180deg,var(--gold1) 0%,#ffd44a 45%,var(--gold2) 100%);border:calc(.15 * var(--u)) solid #fff3b8;color:#4a3000;text-shadow:0 1px 0 rgba(255,255,255,.55);box-shadow:0 calc(.6 * var(--u)) 0 var(--goldD),0 calc(1.1 * var(--u)) calc(1.8 * var(--u)) rgba(0,0,0,.38),inset 0 calc(.3 * var(--u)) 0 rgba(255,255,255,.65);overflow:hidden}
+.btn::after{content:"";position:absolute;left:6%;right:6%;top:6%;height:38%;border-radius:999px;background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,0));pointer-events:none}
+.btn:hover{filter:brightness(1.07) saturate(1.1);transform:translateY(calc(-.2 * var(--u)))}
+.btn:active{transform:translateY(calc(.35 * var(--u)));box-shadow:0 calc(.2 * var(--u)) 0 var(--goldD),0 calc(.5 * var(--u)) calc(1 * var(--u)) rgba(0,0,0,.3),inset 0 calc(.3 * var(--u)) 0 rgba(255,255,255,.5)}
+.btn.sm{box-shadow:0 calc(.4 * var(--u)) 0 var(--goldD),0 calc(.8 * var(--u)) calc(1.2 * var(--u)) rgba(0,0,0,.3),inset 0 calc(.25 * var(--u)) 0 rgba(255,255,255,.65)}
+.btn.alt{background:linear-gradient(180deg,#ffffff 0%,#eef1ff 50%,#d6dcf5 100%);border-color:#fff;color:var(--ink);box-shadow:0 calc(.6 * var(--u)) 0 #8d95bf,0 calc(1.1 * var(--u)) calc(1.8 * var(--u)) rgba(0,0,0,.34),inset 0 calc(.3 * var(--u)) 0 #fff}
+.btn.sm.alt{box-shadow:0 calc(.4 * var(--u)) 0 #8d95bf,0 calc(.8 * var(--u)) calc(1.2 * var(--u)) rgba(0,0,0,.3),inset 0 calc(.25 * var(--u)) 0 #fff}
+.sbuy{background:linear-gradient(180deg,var(--gold1),var(--gold2));border:calc(.2 * var(--u)) solid #fff3b8;box-shadow:0 calc(.3 * var(--u)) 0 var(--goldD),inset 0 calc(.2 * var(--u)) 0 rgba(255,255,255,.6)}
+/* 유리 느낌 박스 */
+.dbox,.stat,.srow,.vlist,.list,.acell{background:linear-gradient(160deg,rgba(255,255,255,.17),rgba(255,255,255,.06));border:1px solid var(--glassB);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 calc(.5 * var(--u)) calc(1.4 * var(--u)) rgba(5,5,40,.35),inset 0 1px 0 rgba(255,255,255,.28)}
+.stat{border-top:calc(.3 * var(--u)) solid #ffd23f;padding-top:calc(.25 * var(--u));padding-bottom:calc(.3 * var(--u))}
+.dcols{margin-bottom:calc(.6 * var(--u))}
+.dbox{padding-top:calc(.45 * var(--u));padding-bottom:calc(.45 * var(--u))}
+.stat b{text-shadow:0 calc(.2 * var(--u)) 0 rgba(120,70,0,.7)}
+.dbox h3{display:flex;align-items:center;gap:.3em;padding-bottom:calc(.1 * var(--u));margin-bottom:calc(.2 * var(--u));border-bottom:1px dashed rgba(255,255,255,.25)}
+.badge{background:linear-gradient(rgba(255,255,255,.22),rgba(255,255,255,.08));border:1px solid var(--glassB);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.wchip{background:linear-gradient(rgba(255,255,255,.2),rgba(255,255,255,.08));border:1px solid var(--glassB);border-radius:999px;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.wchip[data-act]:hover{background:linear-gradient(rgba(255,255,255,.32),rgba(255,255,255,.14))}
+.wchip.sel{background:linear-gradient(#fff1a8,#ffc928);border-color:#fff6c8;box-shadow:0 calc(.25 * var(--u)) 0 var(--goldD),inset 0 1px 0 #fff}
+.wchip.on{background:linear-gradient(#49b97b,#2e7d4f)}
+/* 선택 카드(레벨업·캐릭터): 윗부분 색 띠 + 반짝 */
+.card{position:relative;background:linear-gradient(180deg,#ffffff 0%,#f2f4ff 60%,#e3e8ff 100%);border:calc(.4 * var(--u)) solid rgba(255,255,255,.9);border-radius:calc(2 * var(--u));overflow:hidden;box-shadow:0 calc(.9 * var(--u)) calc(2.4 * var(--u)) rgba(5,5,40,.5),0 0 0 calc(.2 * var(--u)) rgba(90,80,160,.25)}
+.card::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(1.1 * var(--u));background:linear-gradient(90deg,#ffd23f,#ff6b8a,#4dd0ff)}
+.card .ic{filter:drop-shadow(0 calc(.4 * var(--u)) calc(.5 * var(--u)) rgba(60,40,120,.35));margin-top:calc(.6 * var(--u))}
+.card .nm{color:#2b2350}
+.card:hover,.card.sel,.card.kf{border-color:#ffd23f;transform:translateY(calc(-1 * var(--u))) scale(1.02);box-shadow:0 calc(1.2 * var(--u)) calc(2.8 * var(--u)) rgba(5,5,40,.55),0 0 calc(2.4 * var(--u)) rgba(255,210,63,.75)}
+/* 입력칸 */
+input,textarea{background:#fbfcff;color:#2a2140;border:calc(.2 * var(--u)) solid #cfd5f3;box-shadow:inset 0 calc(.25 * var(--u)) calc(.5 * var(--u)) rgba(60,60,120,.18)}
+input:focus,textarea:focus{outline:none;border-color:#ffc928;box-shadow:0 0 0 calc(.3 * var(--u)) rgba(255,201,40,.45),inset 0 calc(.25 * var(--u)) calc(.5 * var(--u)) rgba(60,60,120,.12)}
+.vrow:last-child{border-bottom:none}
+/* 작은 둥근 버튼들(소리·말하기·일시정지) */
+#snd,#voice,#fs,#pauseBtn,#exitBtn{background:linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,.12));border:1px solid rgba(255,255,255,.35);box-shadow:0 calc(.25 * var(--u)) calc(.7 * var(--u)) rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.4)}
 </style>
 </head>
 <body>
@@ -801,7 +847,8 @@ let CW = W + PANEL_W;           // 전체 캔버스 폭
 const CH = H + HUD_H;             // 전체 캔버스 높이
 const QUESTION_TIME = 5;          // 문제 제한시간(초)
 const PENALTY_PER_SEC = 1;        // 시간 초과 후 초당 피해
-const FONT = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+const FONT = '"Jua","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';   // 귀여운 한글 폰트(인터넷이 없으면 기본 글꼴로 대체)
+try { if (document.fonts && document.fonts.load) document.fonts.load('20px Jua').catch(() => {}); } catch (e) {}
 const QUAD_COLORS = ['#ffd6e0', '#d6ecff', '#d8f5d3', '#fff0bf']; // 좌상, 우상, 좌하, 우하
 
 const canvas = document.getElementById('game');
@@ -1299,7 +1346,7 @@ function showTitle() {
     '<div class="btns"><div class="btn" data-act="modes">게임 시작</div><div class="btn alt" data-act="ranks">🏅 등급 선택</div></div>' +
     '<div class="btns" style="margin-top:calc(1.4 * var(--u))"><div class="btn sm alt" data-act="shop">⭐ 성장 상점</div><div class="btn sm alt" data-act="gear">🎒 장비 (' + META.gear.bag.length + ')</div><div class="btn sm alt" data-act="chars">🧙 캐릭터</div><div class="btn sm alt" data-act="vocab">📖 단어장 (' + WORDS.length + '개)</div><div class="btn sm alt" data-act="sync">' + (SYNC.uid ? '☁️ ' + esc(SYNC.id) : '☁️ 계정 동기화') + '</div><div class="btn sm alt" data-act="backup">💾 백업·옮기기</div><div class="btn sm alt" data-act="help">❓ 방법</div></div>' +
     (STORAGE_OK ? '' : '<p style="color:#ffb703;font-size:calc(1.6 * var(--u));margin-top:calc(1 * var(--u))">⚠ 이 방식으로 연 화면에서는 기록이 저장되지 않아요. 💾 백업으로 옮기거나 파일을 직접 크롬으로 열어 주세요.</p>') +
-    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v47 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
+    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v48 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
   onTitle = true;
 }
 // ---------- 관리자 화면 ----------
@@ -2908,17 +2955,22 @@ function jagPts(pts, seed) {   // 번개를 지그재그로
   }
   return out;
 }
-function bar(x, y, w, h, ratio, c1, c2) {   // 둥근 게이지 (HP/XP/필살기)
+function bar(x, y, w, h, ratio, c1, c2) {   // 둥근 게이지 (HP/XP/필살기): 어두운 홈 + 색 채움 + 광택 + 눈금 반짝임
   ratio = Math.max(0, Math.min(1, ratio));
-  rr(ctx, x, y, w, h, h / 2); ctx.fillStyle = 'rgba(8,8,30,.55)'; ctx.fill();
+  rr(ctx, x - 1.5, y - 1.5, w + 3, h + 3, (h + 3) / 2); ctx.fillStyle = 'rgba(10,6,40,.75)'; ctx.fill();   // 바깥 테두리
+  rr(ctx, x, y, w, h, h / 2); { const tg = ctx.createLinearGradient(0, y, 0, y + h); tg.addColorStop(0, 'rgba(0,0,20,.75)'); tg.addColorStop(1, 'rgba(40,40,90,.55)'); ctx.fillStyle = tg; } ctx.fill();   // 안쪽 홈
   if (ratio > 0) {
+    const fw = Math.max(h, w * ratio);
     ctx.save(); rr(ctx, x, y, w, h, h / 2); ctx.clip();
     const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, c1); g.addColorStop(1, c2);
-    ctx.fillStyle = g; ctx.fillRect(x, y, Math.max(h, w * ratio), h);
-    ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(x, y + 1, Math.max(h, w * ratio), h * .38);   // 윗면 광택
+    ctx.fillStyle = g; ctx.fillRect(x, y, fw, h);
+    const sh = ctx.createLinearGradient(0, y, 0, y + h * .55); sh.addColorStop(0, 'rgba(255,255,255,.55)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sh; ctx.fillRect(x, y, fw, h * .55);   // 윗면 광택
+    ctx.fillStyle = 'rgba(0,0,30,.22)'; ctx.fillRect(x, y + h * .82, fw, h * .18);   // 아랫면 그늘
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(x + fw - 2, y + 1, 2, h - 2);   // 끝부분 하이라이트
     ctx.restore();
   }
-  rr(ctx, x + .5, y + .5, w - 1, h - 1, h / 2); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.stroke();
+  rr(ctx, x + .5, y + .5, w - 1, h - 1, h / 2); ctx.lineWidth = 1.3; ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.stroke();
 }
 function smallText(txt, x, y, fill, px) {
   ctx.font = 'bold ' + px + 'px ' + FONT; ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(20,10,50,.85)'; ctx.strokeText(txt, x, y); ctx.fillStyle = fill; ctx.fillText(txt, x, y);
@@ -3312,7 +3364,9 @@ function render() {
   ctx.translate(PANEL_W, 0);                 // 상단 바 영역 (4분면 화면 위)
 
   // 10) HUD: HP바, XP바, 레벨, 정답 수, 시간
-  { const hg = ctx.createLinearGradient(0, 0, 0, HUD_H); hg.addColorStop(0, '#3a3a78'); hg.addColorStop(1, '#1d1d44'); ctx.fillStyle = hg; ctx.fillRect(0, 0, W, HUD_H); }
+  { const hg = ctx.createLinearGradient(0, 0, 0, HUD_H); hg.addColorStop(0, '#454596'); hg.addColorStop(.5, '#2c2c68'); hg.addColorStop(1, '#1a1a42'); ctx.fillStyle = hg; ctx.fillRect(0, 0, W, HUD_H);
+    ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fillRect(0, 0, W, 1.5);   // 윗면 하이라이트
+    const sg = ctx.createLinearGradient(0, HUD_H, 0, HUD_H + 10); sg.addColorStop(0, 'rgba(0,0,30,.35)'); sg.addColorStop(1, 'rgba(0,0,30,0)'); ctx.fillStyle = sg; ctx.fillRect(0, HUD_H, W, 10); }   // 아래로 드리우는 그림자
   { const ag = ctx.createLinearGradient(0, 0, W, 0); ag.addColorStop(0, '#ffd23f'); ag.addColorStop(.5, '#ff6b8a'); ag.addColorStop(1, '#4dd0ff'); ctx.fillStyle = ag; ctx.fillRect(0, HUD_H - 3, W, 3); }
   bar(16, 9, 300, 20, p.hp / p.maxHp, '#ff86a2', '#e32a52');
   ctx.font = 'bold ' + Math.round(14 * UI) + 'px ' + FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
