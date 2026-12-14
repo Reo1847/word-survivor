@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1b1b2f">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <title>단어 서바이버</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -225,6 +225,14 @@ input:focus,textarea:focus{outline:none;border-color:#ffc928;box-shadow:0 0 0 ca
 .dash .btns,.panel>.btns{gap:calc(1.3 * var(--u))}
 .drow{line-height:1.4}
 .dcols{margin-bottom:calc(.3 * var(--u))}
+
+/* ===== v51: 글꼴 가독성 + 가로 스크롤 방지 ===== */
+html,body{font-family:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+.panel h1,.panel h2{font-family:"Jua","Noto Sans KR","Malgun Gothic",sans-serif;font-weight:400}
+.btn,.sbuy,.card .nm,.stat b,.dbox h3,.wchip,.stars,.card .lv,.badge,.key,#ultBtn{font-family:"Noto Sans KR","Malgun Gothic",sans-serif;font-weight:700;letter-spacing:0}
+.wchip,.badge{font-weight:500}
+.stat b{font-weight:700}
+.panel{overflow-x:hidden;padding:0 calc(1.2 * var(--u))}
 </style>
 </head>
 <body>
@@ -884,8 +892,8 @@ let CW = W + PANEL_W;           // 전체 캔버스 폭
 const CH = H + HUD_H;             // 전체 캔버스 높이
 const QUESTION_TIME = 5;          // 문제 제한시간(초)
 const PENALTY_PER_SEC = 1;        // 시간 초과 후 초당 피해
-const FONT = '"Jua","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';   // 귀여운 한글 폰트(인터넷이 없으면 기본 글꼴로 대체)
-try { if (document.fonts && document.fonts.load) document.fonts.load('20px Jua').catch(() => {}); } catch (e) {}
+const FONT = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';   // 게임 화면 글자: 읽기 편한 고딕 (인터넷이 없으면 기본 글꼴로 대체)
+try { if (document.fonts && document.fonts.load) { document.fonts.load('700 20px "Noto Sans KR"').catch(() => {}); document.fonts.load('20px Jua').catch(() => {}); } } catch (e) {} 
 const QUAD_COLORS = ['#ffd6e0', '#d6ecff', '#d8f5d3', '#fff0bf']; // 좌상, 우상, 좌하, 우하
 
 const canvas = document.getElementById('game');
@@ -1383,7 +1391,7 @@ function showTitle() {
     '<div class="btns"><div class="btn" data-act="modes">게임 시작</div><div class="btn alt" data-act="ranks">🏅 등급 선택</div></div>' +
     '<div class="btns" style="margin-top:calc(1.4 * var(--u))"><div class="btn sm alt" data-act="shop">⭐ 성장 상점</div><div class="btn sm alt" data-act="gear">🎒 장비 (' + META.gear.bag.length + ')</div><div class="btn sm alt" data-act="chars">🧙 캐릭터</div><div class="btn sm alt" data-act="vocab">📖 단어장 (' + WORDS.length + '개)</div><div class="btn sm alt" data-act="sync">' + (SYNC.uid ? '☁️ ' + esc(SYNC.id) : '☁️ 계정 동기화') + '</div><div class="btn sm alt" data-act="backup">💾 백업·옮기기</div><div class="btn sm alt" data-act="help">❓ 방법</div></div>' +
     (STORAGE_OK ? '' : '<p style="color:#ffb703;font-size:calc(1.6 * var(--u));margin-top:calc(1 * var(--u))">⚠ 이 방식으로 연 화면에서는 기록이 저장되지 않아요. 💾 백업으로 옮기거나 파일을 직접 크롬으로 열어 주세요.</p>') +
-    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v50 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
+    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v51 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
   onTitle = true;
 }
 // ---------- 관리자 화면 ----------
