@@ -1394,7 +1394,7 @@ function showTitle() {
     '<div class="btns"><div class="btn" data-act="modes">게임 시작</div><div class="btn alt" data-act="ranks">🏅 등급 선택</div></div>' +
     '<div class="btns" style="margin-top:calc(1.4 * var(--u))"><div class="btn sm alt" data-act="shop">⭐ 성장 상점</div><div class="btn sm alt" data-act="gear">🎒 장비 (' + META.gear.bag.length + ')</div><div class="btn sm alt" data-act="chars">🧙 캐릭터</div><div class="btn sm alt" data-act="vocab">📖 단어장 (' + WORDS.length + '개)</div><div class="btn sm alt" data-act="sync">' + (SYNC.uid ? '☁️ ' + esc(SYNC.id) : '☁️ 계정 동기화') + '</div><div class="btn sm alt" data-act="backup">💾 백업·옮기기</div><div class="btn sm alt" data-act="help">❓ 방법</div></div>' +
     (STORAGE_OK ? '' : '<p style="color:#ffb703;font-size:calc(1.6 * var(--u));margin-top:calc(1 * var(--u))">⚠ 이 방식으로 연 화면에서는 기록이 저장되지 않아요. 💾 백업으로 옮기거나 파일을 직접 크롬으로 열어 주세요.</p>') +
-    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v61 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
+    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v62 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
   onTitle = true;
 }
 // ---------- 관리자 화면 ----------
@@ -3382,9 +3382,14 @@ function render() {
   const seed = Math.floor(T * 40);
   for (const ar of G.arcs) {
     const jp = jagPts(ar.pts, seed + ar.pts.length), fa = Math.min(1, ar.life / 0.15);
-    ctx.globalAlpha = fa * .45; ctx.lineWidth = 2; ctx.strokeStyle = '#fff3a0'; ctx.beginPath(); jp.forEach((q2, i) => i ? ctx.lineTo(q2.x, q2.y) : ctx.moveTo(q2.x, q2.y)); ctx.stroke();   // 이어지는 가는 선
+    ctx.globalAlpha = fa * .8; ctx.lineWidth = 4; ctx.strokeStyle = '#fff3a0'; ctx.beginPath(); jp.forEach((q2, i) => i ? ctx.lineTo(q2.x, q2.y) : ctx.moveTo(q2.x, q2.y)); ctx.stroke();   // 이어지는 가는 선
     ctx.globalAlpha = 1;
-    for (let i = 1; i < ar.pts.length; i++) fx(3, Math.floor(T * 14 + i) % 3, ar.pts[i].x, ar.pts[i].y + 14, 84, 0, fa, 1);   // 도트 번개 내리꽂힘
+    for (let i = 1; i < ar.pts.length; i++) {
+      const q3 = ar.pts[i], f3 = Math.floor(T * 14 + i) % 3;
+      glow(q3.x, q3.y - 30, 46, '255,235,120', .55 * fa);   // 번쩍이는 노란 빛
+      fx(3, f3, q3.x, q3.y + 18, 150, 0, fa, 1);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; fx(3, f3, q3.x, q3.y + 18, 150, 0, fa * .7, 1); ctx.restore();   // 한 번 더 겹쳐 더 밝고 굵게
+    }   // 도트 번개 내리꽂힘
   }
   for (const b of G.booms) {
     const evo = G.evo.boomerang, col = evo ? '255,190,90' : '120,245,190', rot = b.t * 15;
