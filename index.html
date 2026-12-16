@@ -760,9 +760,9 @@ function balRegX(group, id, label, get, set) { BAL.push({ id, group, label, def:
   ['orbit', 'orbit_evoMul', '진화 피해 배율', 1.5], ['orbit', 'orbit_evoRadius', '진화 반지름', 96], ['orbit', 'orbit_evoCnt', '진화 구슬 수', 10], ['orbit', 'orbit_knock', '맞은 적이 밀려나는 거리', 8], ['orbit', 'orbit_stun', '맞은 적이 주춤하는 시간(초)', 0.1], ['orbit', 'orbit_knockCd', '한 번 밀린 뒤 다시 안 밀리는 시간(초)', 2],
   ['wave', 'wave_dmg', '기본 피해', 24], ['wave', 'wave_radius', '범위 반지름 Lv0', 100], ['wave', 'wave_radiusLv', '레벨당 범위 증가', 18], ['wave', 'wave_cd', '발동 간격(초) Lv0', 3.6], ['wave', 'wave_cdLv', '레벨당 간격 감소(초)', 0.4],
   ['wave', 'wave_evoMul', '진화 피해 배율', 1.5], ['wave', 'wave_knock', '맞은 적이 밀려나는 거리', 18], ['wave', 'wave_evoRadius', '진화 범위 추가', 60], ['wave', 'wave_evoSlow', '진화 둔화 시간(초)', 2],
-  ['lightning', 'lightning_dmg', '기본 피해(1회 튕김)', 20], ['lightning', 'lightning_cd', '발동 간격(초) Lv0', 2.4], ['lightning', 'lightning_cdLv', '레벨당 간격 감소(초)', 0.3], ['lightning', 'lightning_cdMin', '최소 간격(초)', 0.9],
-  ['lightning', 'lightning_bounce', '튕김 횟수 (Lv0 기준, +레벨)', 2], ['lightning', 'lightning_range', '튕기는 거리', 170],
-  ['lightning', 'lightning_evoMul', '진화 피해 배율', 1.6], ['lightning', 'lightning_evoCd', '진화 발동 간격(초)', 0.9], ['lightning', 'lightning_evoBounce', '진화 튕김 추가', 6], ['lightning', 'lightning_evoRange', '진화 튕기는 거리', 240],
+  ['lightning', 'lightning_dmg', '기본 피해(1회 튕김)', 26], ['lightning', 'lightning_cd', '발동 간격(초) Lv0', 2.4], ['lightning', 'lightning_cdLv', '레벨당 간격 감소(초)', 0.3], ['lightning', 'lightning_cdMin', '최소 간격(초)', 0.9],
+  ['lightning', 'lightning_bounce', '튕김 횟수 (Lv0 기준, +레벨)', 2], ['lightning', 'lightning_range', '튕기는 거리(첫 튕김)', 110], ['lightning', 'lightning_first', '처음 맞히는 사거리', 320], ['lightning', 'lightning_grow', '튕길 때마다 거리 증가', 30],
+  ['lightning', 'lightning_evoMul', '진화 피해 배율', 1.6], ['lightning', 'lightning_evoCd', '진화 발동 간격(초)', 0.9], ['lightning', 'lightning_evoBounce', '진화 튕김 추가', 6], ['lightning', 'lightning_evoRange', '진화 튕기는 거리(첫 튕김)', 150],
   ['boom', 'boom_dmg', '기본 피해(1회)', 16], ['boom', 'boom_cd', '던지는 간격(초) Lv0', 3], ['boom', 'boom_cdLv', '레벨당 간격 감소(초)', 0.35], ['boom', 'boom_cdMin', '최소 간격(초)', 1.2],
   ['boom', 'boom_reach', '최대 거리 Lv0', 210], ['boom', 'boom_reachLv', '레벨당 거리 증가', 22],
   ['boom', 'boom_evoMul', '진화 피해 배율', 1.6], ['boom', 'boom_evoCd', '진화 던지는 간격(초)', 1.1], ['boom', 'boom_evoCnt', '진화 개수', 4], ['boom', 'boom_evoReach', '진화 거리 추가', 70],
@@ -1394,7 +1394,7 @@ function showTitle() {
     '<div class="btns"><div class="btn" data-act="modes">게임 시작</div><div class="btn alt" data-act="ranks">🏅 등급 선택</div></div>' +
     '<div class="btns" style="margin-top:calc(1.4 * var(--u))"><div class="btn sm alt" data-act="shop">⭐ 성장 상점</div><div class="btn sm alt" data-act="gear">🎒 장비 (' + META.gear.bag.length + ')</div><div class="btn sm alt" data-act="chars">🧙 캐릭터</div><div class="btn sm alt" data-act="vocab">📖 단어장 (' + WORDS.length + '개)</div><div class="btn sm alt" data-act="sync">' + (SYNC.uid ? '☁️ ' + esc(SYNC.id) : '☁️ 계정 동기화') + '</div><div class="btn sm alt" data-act="backup">💾 백업·옮기기</div><div class="btn sm alt" data-act="help">❓ 방법</div></div>' +
     (STORAGE_OK ? '' : '<p style="color:#ffb703;font-size:calc(1.6 * var(--u));margin-top:calc(1 * var(--u))">⚠ 이 방식으로 연 화면에서는 기록이 저장되지 않아요. 💾 백업으로 옮기거나 파일을 직접 크롬으로 열어 주세요.</p>') +
-    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v62 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
+    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v63 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
   onTitle = true;
 }
 // ---------- 관리자 화면 ----------
@@ -2702,12 +2702,13 @@ function update(dt) {
   if (wl > 0) {
     G.lightT -= wdt;
     let cur = G.lightT <= 0 ? nearestEnemy(p.x, p.y) : null;
+    if (cur && Math.hypot(cur.x - p.x, cur.y - p.y) > B.lightning_first * (G.evo.lightning ? 1.25 : 1)) cur = null;   // 처음 맞히는 사거리 제한
     if (cur) {
       G.lightT = (G.evo.lightning ? B.lightning_evoCd : Math.max(B.lightning_cdMin, B.lightning_cd - B.lightning_cdLv * wl)) * OC('lightning');
       const hit = new Set(), pts = [{ x: p.x, y: p.y }];
       for (let n = B.lightning_bounce + wl + (G.evo.lightning ? B.lightning_evoBounce : 0); cur && n > 0; n--) {
         damageEnemy(cur, B.lightning_dmg * dmgMul * OW('lightning') * (G.evo.lightning ? B.lightning_evoMul : 1)); hit.add(cur); pts.push({ x: cur.x, y: cur.y });
-        let best = null, bd = G.evo.lightning ? B.lightning_evoRange : B.lightning_range;
+        let best = null, bd = (G.evo.lightning ? B.lightning_evoRange : B.lightning_range) + B.lightning_grow * hit.size;   // 튕길수록 거리가 조금씩 늘어남
         for (const e of G.enemies) {
           if (e.hp <= 0 || hit.has(e)) continue;
           const d = Math.hypot(e.x - cur.x, e.y - cur.y);
