@@ -749,7 +749,7 @@ const BAL = [];        // 목록: { id, group, label, def, get, set }
 const BAL_GROUPS = [   // 관리자 화면의 칸 이름
   ['bolt', '🪄 마법탄'], ['orbit', '🔮 회전 구슬'], ['wave', '💥 충격파'], ['lightning', '⚡ 번개'], ['boom', '🪃 부메랑'],
   ['fire', '🔥 불 장판'], ['frost', '❄️ 얼음 파동'], ['shield', '🫧 보호막'], ['pet', '🧚 요정'],
-  ['up', '📈 업그레이드·플레이어'], ['enemy', '👾 일반 몹'], ['boss', '👹 보스'], ['rank', '🏅 등급'], ['char', '🧙 캐릭터'], ['gear', '🎒 장비'],
+  ['up', '📈 업그레이드·플레이어'], ['enemy', '👾 일반 몹'], ['boss', '👹 보스'], ['abyss', '🌋 무한 심연'], ['rank', '🏅 등급'], ['char', '🧙 캐릭터'], ['gear', '🎒 장비'],
 ];
 function balReg(group, id, label, def) { B[id] = def; BAL.push({ id, group, label, def, get: () => B[id], set: v => { B[id] = v; } }); }
 function balRegX(group, id, label, get, set) { BAL.push({ id, group, label, def: get(), get, set }); }
@@ -788,6 +788,9 @@ function balRegX(group, id, label, get, set) { BAL.push({ id, group, label, def:
   ['boss', 'boss_hp', '1번째 보스 체력', 180], ['boss', 'boss_hpStep', '다음 보스마다 체력 증가', 135], ['boss', 'boss_hpLevel', '내 레벨당 체력 증가', 12], ['boss', 'boss_lastMul', '최종 보스 체력 배율', 1.5],
   ['boss', 'boss_dmg', '1번째 보스 접촉 피해', 11], ['boss', 'boss_dmgStep', '다음 보스마다 피해 증가', 2.5], ['boss', 'boss_speed', '1번째 보스 속도', 40], ['boss', 'boss_speedStep', '다음 보스마다 속도 증가', 4],
 ].forEach(([g, id, label, def]) => balReg(g, id, label, def));
+[['abyss', 'abyss_grow', '10층 이후 층마다 적 강화 배율 (1.12 = 12%씩)', 1.12], ['abyss', 'abyss_aspdCap', '공격 속도 상한 (0.5 = +50%)', 0.5], ['abyss', 'abyss_spdCap', '이동 속도 상한 (0.35 = +35%)', 0.35],
+ ['abyss', 'abyss_crit', '넘친 공속 → 치명타 확률 환산 (넘친 값 × 이 수)', 0.6], ['abyss', 'abyss_dodge', '넘친 이속 → 회피 확률 환산 (넘친 값 × 이 수)', 0.6], ['abyss', 'abyss_critMax', '치명타 확률 최대', 0.5], ['abyss', 'abyss_dodgeMax', '회피 확률 최대', 0.3],
+ ['abyss', 'abyss_enSpd', '무한 심연 적 최대 속도', 160], ['abyss', 'abyss_starMul', '무한 심연 별 보상 배율', 4]].forEach(([g, id, label, def]) => balReg(g, id, label, def));
 RANKS.forEach((r, i) => {
   [['hp', '적 체력 배율'], ['dmg', '적 공격 배율'], ['spd', '적 속도 배율'], ['spawn', '등장 간격 배율 (작을수록 많이 나옴)'], ['cap', '동시 등장 수 배율'], ['reward', '별 보상 배율'], ['gear', '장비 수치 배율 (이 등급에서 얻는 장비)']]
     .forEach(([k, lb]) => balRegX('rank', 'rank' + i + '_' + k, r.icon + ' ' + r.name + ' · ' + lb, () => RANKS[i][k], v => { RANKS[i][k] = v; }));
@@ -1009,6 +1012,11 @@ function newGame() {
 // 장비 능력치를 현재 판에 반영 (처음 시작할 때 / 판 도중 새 장비를 자동으로 낄 때)
 function applyGear(init) {
   const g = calcGear(), p = G.player, add = g.hp - G.gearHp;
+  if (G.abyss) {   // 무한 심연: 공속·이속 상한, 넘친 만큼은 치명타·회피 확률로 바뀜
+    const exA = Math.max(0, g.aspd - B.abyss_aspdCap), exS = Math.max(0, g.speed - B.abyss_spdCap);
+    g.aspd = Math.min(g.aspd, B.abyss_aspdCap); g.speed = Math.min(g.speed, B.abyss_spdCap);
+    G.crit = Math.min(B.abyss_critMax, exA * B.abyss_crit); G.dodge = Math.min(B.abyss_dodgeMax, exS * B.abyss_dodge);
+  }
   G.gear = g; G.gearHp = g.hp;
   p.maxHp += add;
   p.hp = init ? p.maxHp : Math.min(p.maxHp, Math.max(1, p.hp + Math.max(0, add)));
@@ -1078,7 +1086,7 @@ function solve() {
   const p = G.player;
   if (curChar().heal) p.hp = Math.min(p.maxHp, p.hp + curChar().heal);   // 요정사 패시브: 정답 시 체력 회복
   G.texts.push({ x: p.x, y: p.y - 30, t: (fast ? (G.combo >= 2 ? G.combo + '콤보! ' : '정답! ') : '늦은 정답 ') + '+' + gain + 'XP', c: '#1ba54a', life: 1.2 });
-  if (G.correct % 10 === 0 && G.bossN < BOSS_GOAL) spawnBoss();   // 10문제 맞힐 때마다 중간 보스 등장
+  if (G.correct % 10 === 0 && (G.abyss || G.bossN < BOSS_GOAL)) spawnBoss();   // 10문제 맞힐 때마다 중간 보스 등장
   if (G.xp >= G.xpNext) levelUp();
 }
 
@@ -1086,7 +1094,7 @@ function solve() {
 // 보스를 잡으면 장비 1개 (최종 보스는 2개). 빈 칸이면 바로 껴주고, 가방이 가득 차면 자동으로 별로 바꿈
 function dropGear(n) {
   let msg = '';
-  const count = G.bossKills >= BOSS_GOAL ? 1 + n : n;
+  const count = !G.abyss && G.bossKills >= BOSS_GOAL ? 1 + n : n;
   for (let i = 0; i < count; i++) {
     const it = rollGear(Math.max(1, Math.min(BOSS_GOAL, G.bossKills)));
     if (META.gear.bag.length >= BAG_MAX) { META.stars += sellVal(it); msg = '가방이 가득 차서 별로 바꿨어요'; continue; }
@@ -1112,12 +1120,13 @@ function spawnBoss() {
   else if (side === 1) { x = W + 50; y = rand(100, H - 100); }
   else if (side === 2) { x = rand(100, W - 100); y = H + 50; }
   else { x = -50; y = rand(100, H - 100); }
-  const last = G.bossN === BOSS_GOAL;                   // 마지막 5번째는 최종 보스
+  const last = !G.abyss && G.bossN === BOSS_GOAL;
+  const abm = G.abyss ? Math.pow(B.abyss_grow, Math.max(0, G.bossN - 9)) : 1;   // 무한 심연: 10층부터 층마다 더 튼튼                   // 마지막 5번째는 최종 보스
   const RKb = RANKS[G.rank || 0];
-  const hp = Math.round((B.boss_hp + (G.bossN - 1) * B.boss_hpStep + G.level * B.boss_hpLevel) * (last ? B.boss_lastMul : 1) * RKb.hp);   // 보스가 나올수록 더 튼튼
-  G.enemies.push({ x, y, r: 38 + 2 * G.bossN, flash: 0, orbCd: 0, boss: true, tier: G.bossN, hp, maxHp: hp, dmg: (B.boss_dmg + B.boss_dmgStep * (G.bossN - 1)) * RKb.dmg, speed: (B.boss_speed + G.bossN * B.boss_speedStep) * RKb.spd });
+  const hp = Math.round((B.boss_hp + (G.bossN - 1) * B.boss_hpStep + G.level * B.boss_hpLevel) * (last ? B.boss_lastMul : 1) * RKb.hp * abm);   // 보스가 나올수록 더 튼튼
+  G.enemies.push({ x, y, r: Math.min(70, 38 + 2 * G.bossN), flash: 0, orbCd: 0, boss: true, tier: G.bossN, hp, maxHp: hp, dmg: (B.boss_dmg + B.boss_dmgStep * (G.bossN - 1)) * RKb.dmg * Math.pow(abm, .7), speed: Math.min(G.abyss ? B.abyss_enSpd : 1e9, (B.boss_speed + G.bossN * B.boss_speedStep) * RKb.spd) });
   sfx('boss');
-  G.banner = { t: last ? '⚠ 최종 보스 등장!' : '⚠ 보스 ' + G.bossN + ' / ' + BOSS_GOAL + ' 등장!', life: 2.5 };
+  G.banner = { t: G.abyss ? '⚠ ' + G.bossN + '층 보스 등장!' : last ? '⚠ 최종 보스 등장!' : '⚠ 보스 ' + G.bossN + ' / ' + BOSS_GOAL + ' 등장!', life: 2.5 };
 }
 
 // ---------- 필살기: 단어 폭탄 (게이지가 가득 차면 스페이스바 / 화면 클릭) ----------
@@ -1184,12 +1193,83 @@ function doReroll() {
 // ---------- 게임 오버 ----------
 function gameOver() { finishRun(false); }
 
+// ---------- 🌋 무한 심연: 끝없이 올라가는 층수 도전 + 순위 ----------
+const abyssOpen = () => ADMIN || (META.rankClears[RANKS.length - 1] || 0) >= 1;   // 아크네메시스를 한 번 클리어하면 열림
+const bossLabel = e => G.abyss ? '👹 ' + e.tier + '층 보스' : (e.tier >= BOSS_GOAL ? '👑 최종 보스' : '👹 보스 ' + e.tier);
+function initAbyss() {
+  G.abyss = true; G.rank = RANKS.length - 1; G.crit = 0; G.dodge = 0;
+  applyGear(true);
+  G.banner = { t: '🌋 무한 심연 시작! 보스를 잡을 때마다 한 층 올라가요', life: 3 };
+}
+function weekKey() {   // 이번 주 월요일 날짜 (주간 순위는 매주 월요일에 새로 시작)
+  const d = new Date(), k = (d.getDay() + 6) % 7; d.setDate(d.getDate() - k);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+const AB_KEY = 'wordSurvivorAbyssBest';
+function abyssLocal() { try { return JSON.parse(localStorage.getItem(AB_KEY) || '{}') || {}; } catch (e) { return {}; } }
+const abBetter = (f1, a1, f2, a2) => f1 > f2 || (f1 === f2 && a1 > a2);   // 층수가 높거나, 같으면 정답률이 높으면 더 좋음
+async function abyssSubmit(f, a) {   // 내 기록을 서버 순위에 올림 (본인 칸에만 쓸 수 있음)
+  if (!syncOk() || !SYNC.uid) return { err: 'NOLOGIN' };
+  try {
+    await ensureToken();
+    const url = dbBase() + '/abyss/' + SYNC.uid + '.json';
+    const r0 = await fetch(url), cur = (r0.ok && await r0.json()) || {}, wk = weekKey(), same = cur.wk === wk;
+    const rec = { n: SYNC.id, f: cur.f || 0, a: cur.a || 0, at: cur.at || 0, wk, wf: same ? cur.wf || 0 : 0, wa: same ? cur.wa || 0 : 0 };
+    let nb = false, nw = false;
+    if (abBetter(f, a, rec.f, rec.a)) { rec.f = f; rec.a = a; rec.at = Date.now(); nb = true; }
+    if (abBetter(f, a, rec.wf, rec.wa)) { rec.wf = f; rec.wa = a; nw = true; }
+    if (!nb && !nw && cur.n === SYNC.id) return { nb, nw };
+    const r = await fetch(url + '?auth=' + encodeURIComponent(SYNC.idToken), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rec) });
+    if (!r.ok) return { err: 'DB' + r.status };
+    return { nb, nw };
+  } catch (e) { return { err: 'NET' }; }
+}
+function finishAbyss() {
+  const f = G.bossKills, acc = G.correct ? Math.round(G.fast / G.correct * 100) : 0;
+  const parts = Math.round((G.correct + G.fast + G.bossKills * 5) * B.abyss_starMul);
+  META.stars += parts; saveMeta(); sfx('over');
+  const lb = abyssLocal(); let localNew = false;
+  if (f >= 1 && abBetter(f, acc, lb.f || 0, lb.a || 0)) { try { localStorage.setItem(AB_KEY, JSON.stringify({ f, a: acc })); } catch (e) {} localNew = true; }
+  const best = localNew ? { f, a: acc } : lb;
+  const missed = Object.entries(G.missed);
+  const list = missed.length ? '<p>다시 복습해요! (늦게 맞힌 단어)</p><div class="list" style="max-height:calc(8 * var(--u));overflow-y:auto">' + missed.map(([en, n]) => { const w = WORDS.find(x => x.en === en); return '<b>' + esc(en) + '</b> = ' + esc(w ? w.ko : '') + ' (' + n + '번)'; }).join('<br>') + '</div>' : '';
+  showOverlay('<div class="panel"><h2>🌋 무한 심연 · ' + f + '층 돌파!</h2>' +
+    '<p>맞힌 문제 <b>' + G.correct + '개</b> · 제때 정답률 <b>' + acc + '%</b> · 레벨 <b>' + G.level + '</b> · 최고 콤보 <b>' + G.bestCombo + '</b> · 생존 <b>' + fmtTime(G.time) + '</b></p>' +
+    '<div class="stars">⭐ +' + parts + ' 획득!  (보유 ' + META.stars + ')</div>' +
+    '<div class="list">' + (localNew ? '🎉 <b>내 최고 기록 갱신!</b> ' : '') + '내 최고: <b>' + (best.f || 0) + '층</b> (정답률 ' + (best.a || 0) + '%)<br><span id="ab-sub">' + (f >= 1 ? '순위에 올리는 중…' : '1층 이상 돌파하면 순위에 올라가요.') + '</span></div>' +
+    (G.drops.length ? '<div class="list" style="text-align:left;max-height:calc(10 * var(--u));overflow-y:auto">🎁 이번에 얻은 장비<br>' + G.drops.map(gearHtml).join('<br>') + '</div>' : '') + list +
+    '<div class="btns"><div class="btn" data-act="replay">다시 도전!</div><div class="btn alt" data-act="abyss-rank">👑 순위 보기</div><div class="btn alt" data-act="gear">🎒 장비</div><div class="btn alt" data-act="title">처음으로</div></div></div>');
+  if (f >= 1) abyssSubmit(f, acc).then(res => {
+    const el = document.getElementById('ab-sub'); if (!el) return;
+    el.textContent = res.err === 'NOLOGIN' ? '☁️ 계정 동기화에서 로그인하면 순위에 올라가요!' : res.err ? '순위 서버에 연결하지 못했어요. (기록은 이 기기에 저장됐어요)' : res.nb ? '👑 순위에 올렸어요! (전체 최고 기록 갱신)' : res.nw ? '👑 이번 주 순위에 올렸어요!' : '이번 기록은 내 최고 기록보다 낮아서 순위는 그대로예요.';
+  });
+}
+let abyssTok = 0;
+async function showAbyssRank(tab) {
+  const tk = ++abyssTok, wk = weekKey();
+  const head = '<div class="panel"><h2>👑 무한 심연 순위</h2>' +
+    '<div class="wgrid"><div class="wchip' + (tab === 'all' ? ' sel' : '') + '" data-act="abyss-rank" data-id="all">전체</div><div class="wchip' + (tab === 'week' ? ' sel' : '') + '" data-act="abyss-rank" data-id="week">이번 주 (' + wk.slice(5).replace('-', '/') + '~)</div></div>';
+  const foot = '<div class="btns"><div class="btn alt" data-act="title">처음으로</div></div></div>';
+  showOverlay(head + '<p>불러오는 중…</p>' + foot);
+  let rows = null;
+  try { if (syncOk()) { const r = await fetch(dbBase() + '/abyss.json'); if (r.ok) rows = (await r.json()) || {}; } } catch (e) {}
+  if (tk !== abyssTok) return;
+  if (rows === null) { showOverlay(head + '<p>순위 서버에 연결하지 못했어요. 인터넷과 서버 설정을 확인해 주세요.</p>' + foot); return; }
+  const list = Object.keys(rows).map(u => { const r = rows[u] || {}; return { u, n: String(r.n || '?').slice(0, 12), f: tab === 'week' ? (r.wk === wk ? r.wf | 0 : 0) : r.f | 0, a: tab === 'week' ? r.wa | 0 : r.a | 0, at: r.at || 0 }; })
+    .filter(x => x.f > 0).sort((x, y) => y.f - x.f || y.a - x.a || x.at - y.at).slice(0, 30);
+  const medal = i => i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
+  const body = list.length ? list.map((x, i) => '<div class="drow"' + (x.u === SYNC.uid ? ' style="color:#ffd23f;font-weight:bold"' : '') + '><span>' + medal(i) + ' ' + esc(x.n) + (x.u === SYNC.uid ? ' (나)' : '') + '</span><i>' + x.f + '층 · 정답률 ' + x.a + '%</i></div>').join('') : '<p>아직 기록이 없어요. 첫 번째 도전자가 되어 보세요!</p>';
+  const me = list.findIndex(x => x.u === SYNC.uid), lb = abyssLocal();
+  showOverlay(head + '<div class="dbox">' + body + '</div><p style="opacity:.8">' + (SYNC.uid ? (me >= 0 ? '내 순위: <b>' + (me + 1) + '위</b>' : '내 기록이 아직 이 순위에 없어요.') : '☁️ 계정 동기화에 로그인해야 순위에 올라가요.') + ' · 이 기기 최고 ' + (lb.f || 0) + '층</p>' + foot);
+}
+
 // 한 판이 끝났을 때(실패/클리어 공통): 별 지급 + 결과 화면
 function finishRun(win) {
   if (state === 'over' || state === 'clear' || state === 'test') return;
   state = win ? 'clear' : 'over'; G.win = win;
   keys = {}; TOUCH.x = TOUCH.y = 0;
   if (G.admin) { endAdminRun(win); return; }   // 관리자 테스트 판은 기록 없이 끝
+  if (G.abyss) { finishAbyss(); return; }
   // 별 = 정답 1개당 1 + 제때 맞힌 정답 1개당 1 + 보스 1마리당 5 + (클리어 +30)
   const rk = RANKS[G.rank || 0];
   const parts = Math.round((G.correct + G.fast + G.bossKills * 5 + (win ? 60 : 0)) * rk.reward);   // 등급이 높을수록 별을 더 받음
@@ -1391,10 +1471,10 @@ function showTitle() {
       stat(META.totalCorrect, '✅ 총 정답') + stat(META.clears + '회', '🏆 클리어') + '</div>' +
     '<div class="dcols"><div class="dbox"><h3>⬆ 내 업그레이드 (성장 상점)</h3>' + ups + '<div class="drow"><span>⭐ 보유 별</span><i>' + META.stars + '</i></div></div>' +
     '<div class="dbox"><h3>🎒 착용 장비</h3>' + eqs + '</div></div>' +
-    '<div class="btns"><div class="btn" data-act="modes">게임 시작</div><div class="btn alt" data-act="ranks">🏅 등급 선택</div></div>' +
+    '<div class="btns"><div class="btn" data-act="modes">게임 시작</div>' + (abyssOpen() ? '<div class="btn" data-act="abyss" style="background:linear-gradient(#a64dff,#5a1fb0)">🌋 무한 심연</div>' : '<div class="btn alt" data-act="abyss" style="opacity:.55" title="아크네메시스 클리어 시 열려요">🔒 무한 심연</div>') + '<div class="btn alt" data-act="ranks">🏅 등급 선택</div>' + (abyssOpen() ? '<div class="btn alt" data-act="abyss-rank">👑 순위</div>' : '') + '</div>' +
     '<div class="btns" style="margin-top:calc(1.4 * var(--u))"><div class="btn sm alt" data-act="shop">⭐ 성장 상점</div><div class="btn sm alt" data-act="gear">🎒 장비 (' + META.gear.bag.length + ')</div><div class="btn sm alt" data-act="chars">🧙 캐릭터</div><div class="btn sm alt" data-act="vocab">📖 단어장 (' + WORDS.length + '개)</div><div class="btn sm alt" data-act="sync">' + (SYNC.uid ? '☁️ ' + esc(SYNC.id) : '☁️ 계정 동기화') + '</div><div class="btn sm alt" data-act="backup">💾 백업·옮기기</div><div class="btn sm alt" data-act="help">❓ 방법</div></div>' +
     (STORAGE_OK ? '' : '<p style="color:#ffb703;font-size:calc(1.6 * var(--u));margin-top:calc(1 * var(--u))">⚠ 이 방식으로 연 화면에서는 기록이 저장되지 않아요. 💾 백업으로 옮기거나 파일을 직접 크롬으로 열어 주세요.</p>') +
-    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v64 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
+    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v65 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
   onTitle = true;
 }
 // ---------- 관리자 화면 ----------
@@ -1596,7 +1676,7 @@ function showModes() {
     const u = UPS.find(x => x.id === id);
     chips += '<div class="wchip' + (META.start === id ? ' sel' : '') + '" data-act="sw" data-id="' + id + '">' + u.icon + ' ' + u.name + '</div>';
   }
-  showOverlay('<div class="panel"><h2>어떤 단어로 게임할까요?</h2><p>오늘은 ' + todayStr() + ' · 캐릭터 <b>' + cIcon(ch) + ' ' + ch.name + '</b> · 등급 <b style="color:' + RANKS[META.rank].color + '">' + RANKS[META.rank].icon + ' ' + RANKS[META.rank].name + '</b></p>' +
+  showOverlay('<div class="panel"><h2>' + (ABYSS_NEXT ? '🌋 무한 심연 · ' : '') + '어떤 단어로 게임할까요?</h2>' + (ABYSS_NEXT ? '<p>끝없이 올라가는 도전! 보스를 잡을 때마다 한 층씩 올라가고 적은 점점 강해져요.<br>공격·이동 속도에는 상한이 있고, 넘친 만큼은 <b>치명타·회피</b>로 바뀌어요.</p>' : '') + '<p>오늘은 ' + todayStr() + ' · 캐릭터 <b>' + cIcon(ch) + ' ' + ch.name + '</b> · 등급 <b style="color:' + RANKS[META.rank].color + '">' + RANKS[META.rank].icon + ' ' + RANKS[META.rank].name + '</b></p>' +
     '<div class="cards four">' + cards + '</div>' +
     '<p style="margin:calc(1.6 * var(--u)) 0 calc(.3 * var(--u));font-size:calc(1.6 * var(--u))">시작 무기 <small style="opacity:.7">(상점에서 무기를 해금하면 골라서 시작할 수 있어요)</small></p><div class="wgrid">' + chips + '</div>' +
     '<div class="btns" style="margin-top:calc(1 * var(--u))"><div class="btn sm alt" data-act="title">← 처음으로</div>' +
@@ -2062,13 +2142,15 @@ function addWord(en, ko, date) {
 }
 
 // 고른 범위의 단어로 게임 시작
+let ABYSS_NEXT = false, lastAbyss = false;   // 무한 심연으로 시작할지
 function startGame(mode) {
-  lastMode = mode;
+  lastMode = mode; const ab = ABYSS_NEXT; ABYSS_NEXT = false; lastAbyss = ab;
   PLAY = wordsFor(mode);
   if (distinct(PLAY) < 4) { showModes(); return; }
   deck = []; lastWord = null;
   fitLayout();   // 현재 화면 비율에 맞춰 플레이 영역 확장
   newGame();
+  if (ab) initAbyss();
   hideOverlay();
   state = 'play';
   sayQuestion();
@@ -2192,7 +2274,9 @@ overlay.addEventListener('click', e => {
   if (act === 'resume') { resumeGame(); return; }
   if (act === 'exit') { exitAsk(); return; }
   if (act === 'quit') { state = 'play'; finishRun(false); return; }
-  if (act === 'modes') { goFullscreen(); showModes(); return; }
+  if (act === 'modes') { ABYSS_NEXT = false; goFullscreen(); showModes(); return; }
+  if (act === 'abyss') { if (!abyssOpen()) return; ABYSS_NEXT = true; goFullscreen(); showModes(); return; }
+  if (act === 'abyss-rank') { showAbyssRank(t.dataset.id || 'all'); return; }
   if (act === 'backup') { showBackup(''); return; }
   if (act === 'bk-save') { downloadSave(); setBkMsg('파일로 저장했어요! 다운로드 폴더(또는 브라우저 다운로드 목록)를 확인하세요.'); return; }
   if (act === 'bk-copy') {
@@ -2271,7 +2355,7 @@ overlay.addEventListener('click', e => {
   if (act === 'noplay') return;
   if (act === 'reroll') { doReroll(); return; }
   if (act === 'play') { goFullscreen(); startGame(t.dataset.mode); return; }
-  if (act === 'replay') { startGame(lastMode); return; }
+  if (act === 'replay') { ABYSS_NEXT = lastAbyss; startGame(lastMode); return; }
   if (act === 'dprev') { vocabDate = shiftDate(vocabDate || todayStr(), -1); showVocab(''); return; }
   if (act === 'dnext') { vocabDate = shiftDate(vocabDate || todayStr(), 1); showVocab(''); return; }
   if (act === 'dtoday') { vocabDate = todayStr(); showVocab(''); return; }
@@ -2539,6 +2623,7 @@ window.addEventListener('blur', () => { keys = {}; });
 function damageEnemy(e, d) {
   const c = curChar();
   if (c.crit && Math.random() < c.crit) d *= 2;   // 도적 패시브: 치명타
+  if (G.crit && Math.random() < G.crit) { d *= 2; if (Math.random() < .3) G.texts.push({ x: e.x, y: e.y - e.r, t: '치명!', c: '#ffd23f', life: .5 }); }   // 무한 심연: 넘친 공속 → 치명타
   e.hp -= d; e.flash = 0.1;
   fxHit(e.x, e.y);                                   // 맞은 자리에 불꽃
   if (e.hp <= 0 && !e.popped) { e.popped = true; fxPop(e); }   // 쓰러질 때 터지는 효과
@@ -2575,10 +2660,11 @@ function update(dt) {
 
   // --- 적 생성 (시간이 지날수록 빨라짐) ---
   G.spawnT -= dt;
-  const T = G.bossKills;   // 보스를 잡을 때마다 일반 몹이 한 단계씩 강해짐 (체력·공격·속도·크기·수가 늘고 색도 달라짐)
+  const T = G.bossKills, AB = G.abyss ? Math.pow(B.abyss_grow, Math.max(0, T - 9)) : 1;   // (무한 심연은 10층부터 층마다 AB배 강해짐)
+  // 보스를 잡을 때마다 일반 몹이 한 단계씩 강해짐 (체력·공격·속도·크기·수가 늘고 색도 달라짐)
   const RKm = RANKS[G.rank || 0];   // 선택한 등급에 따른 적 강화
-  if (G.spawnT <= 0 && G.enemies.length < Math.round((50 + 4 * T) * RKm.cap * B.en_capMul)) {
-    G.spawnT = Math.max(0.2, (B.en_spawn - G.time / 150 - G.level * 0.02) * (1 - 0.06 * T) * RKm.spawn) * B.en_spawnMul;   // 몹 수는 2/3로, 대신 체력은 아래에서 늘림
+  if (G.spawnT <= 0 && G.enemies.length < Math.min(G.abyss ? 220 : 1e9, Math.round((50 + 4 * T) * RKm.cap * B.en_capMul))) {
+    G.spawnT = Math.max(0.2, (B.en_spawn - G.time / 150 - G.level * 0.02) * Math.max(G.abyss ? .4 : -9, 1 - 0.06 * T) * RKm.spawn) * B.en_spawnMul;   // 몹 수는 2/3로, 대신 체력은 아래에서 늘림
     const side = Math.floor(Math.random() * 4);
     let x, y;
     if (side === 0) { x = rand(0, W); y = -20; }
@@ -2587,9 +2673,9 @@ function update(dt) {
     else { x = -20; y = rand(0, H); }
     G.enemies.push({
       x, y, r: rand(12, 17) + 1.2 * T, flash: 0, orbCd: 0, tier: T,
-      hp: (B.en_hp + G.time * B.en_hpTime + G.level * B.en_hpLevel) * (1 + B.en_hpTier * T) * RKm.hp * B.en_hpMul,
-      dmg: (B.en_dmg + B.en_dmgTier * T) * RKm.dmg,
-      speed: Math.min(95 + 6 * T, (B.en_speed + rand(0, 20) + G.time * B.en_speedTime) * (1 + B.en_speedTier * T)) * RKm.spd,
+      hp: (B.en_hp + G.time * B.en_hpTime + G.level * B.en_hpLevel) * (1 + B.en_hpTier * T) * RKm.hp * B.en_hpMul * AB,
+      dmg: (B.en_dmg + B.en_dmgTier * T) * RKm.dmg * Math.pow(AB, .7),
+      speed: Math.min(G.abyss ? B.abyss_enSpd : 95 + 6 * T, (B.en_speed + rand(0, 20) + G.time * B.en_speedTime) * (1 + B.en_speedTier * T)) * RKm.spd,
     });
   }
 
@@ -2608,7 +2694,9 @@ function update(dt) {
     e.orbCd = Math.max(0, e.orbCd - dt);
     if (d < e.r + p.r && p.invuln <= 0 && state === 'play') {
       p.invuln = curChar().invuln || B.player_invuln;
-      if (G.shieldReady) {            // 보호막이 한 번 막아줌 (진화하면 2번)
+      if (G.dodge && Math.random() < G.dodge) {   // 무한 심연: 넘친 이속 → 회피
+        G.texts.push({ x: p.x, y: p.y - 26, t: '회피!', c: '#7ee0ff', life: 0.8 });
+      } else if (G.shieldReady) {            // 보호막이 한 번 막아줌 (진화하면 2번)
         G.shieldHits = (G.shieldHits ?? (G.evo.shield ? 2 : 1)) - 1;
         if (G.shieldHits <= 0) { G.shieldReady = false; G.shieldHits = undefined; }
         if (!G.shieldReady) G.shieldCd = Math.max(B.shield_cdMin, B.shield_cd - B.shield_cdLv * G.weapons.shield) * (G.evo.shield ? B.shield_evoCdMul : 1);
@@ -2851,10 +2939,10 @@ function update(dt) {
     G.xp += 20 * bossDead;
     G.texts.push({ x: p.x, y: p.y - 56, t: '👹 적들이 더 강해졌어요!', c: '#ff4d6d', life: 2 });
     const dropMsg = dropGear(bossDead);
-    if (G.bossKills >= BOSS_GOAL) finishRun(true);   // 보스 5마리 처치 = 스테이지 클리어!
+    if (!G.abyss && G.bossKills >= BOSS_GOAL) finishRun(true);   // 보스 10마리 처치 = 스테이지 클리어!
     else {
       sfx('bossdead');
-      G.banner = { t: '🎉 보스 처치 (' + G.bossKills + '/' + BOSS_GOAL + ')  ' + dropMsg, life: 3 };
+      G.banner = { t: G.abyss ? '🌋 ' + G.bossKills + '층 돌파!  ' + dropMsg : '🎉 보스 처치 (' + G.bossKills + '/' + BOSS_GOAL + ')  ' + dropMsg, life: 3 };
       if (G.xp >= G.xpNext && state === 'play') levelUp();
     }
   }
@@ -3300,7 +3388,7 @@ function render() {
 
   // 4) 적: 단계(보스를 잡은 수)가 올라갈수록 색이 바뀌고 가시가 늘어남
   for (const e of G.enemies) {
-    const tr = e.tier || 0, t = Math.min(4, Math.ceil(tr / 2)), bi = Math.min(9, Math.max(0, (e.tier || 1) - 1));
+    const tr = e.tier || 0, t = Math.min(4, Math.ceil(tr / 2)), bi = G.abyss ? ((e.tier || 1) - 1) % 10 : Math.min(9, Math.max(0, (e.tier || 1) - 1));
     const dxp = p.x - e.x, dyp = p.y - e.y, dp = Math.hypot(dxp, dyp) || 1, lx = dxp / dp, ly = dyp / dp;   // 플레이어를 바라보는 방향
     ctx.fillStyle = 'rgba(10,10,50,.2)'; ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r * .95, e.r * .95, e.r * .32, 0, 0, 7); ctx.fill();   // 그림자
     if (e.boss) {
@@ -3311,7 +3399,7 @@ function render() {
         ctx.save(); ctx.translate(e.x, e.y - e.r * .15); ctx.scale(1 / sqb, sqb); if (!drawMon(10 + bi, 0, 0, sb * 1.3, monFlip(10 + bi, lx), e.flash > 0 ? 1 : e.slow > 0 ? 2 : 0)) drawTile(BOSS_SPR[bi], 0, 0, sb, lx < 0, e.flash > 0 ? 1 : e.slow > 0 ? 2 : 0); ctx.restore();
         const bw0 = 96, bx0 = e.x - bw0 / 2, by0 = e.y - e.r - 38;
         bar(bx0, by0, bw0, 11, Math.max(0, e.hp) / e.maxHp, '#ff7a8f', '#d9163d');
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; smallText((e.tier >= BOSS_GOAL ? '👑 최종 보스' : '👹 보스 ' + e.tier), e.x, by0 - 9, '#fff', 13);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; smallText(bossLabel(e), e.x, by0 - 9, '#fff', 13);
         continue;
       }
       const flashing = e.flash > 0, slowed = e.slow > 0;
@@ -3341,14 +3429,14 @@ function render() {
       // 체력바 + 이름표
       const bw = 96, bx = e.x - bw / 2, by = e.y - e.r - 38;
       bar(bx, by, bw, 11, Math.max(0, e.hp) / e.maxHp, '#ff7a8f', '#d9163d');
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; smallText((e.tier >= BOSS_GOAL ? '👑 최종 보스' : '👹 보스 ' + e.tier), e.x, by - 9, '#fff', 13);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; smallText(bossLabel(e), e.x, by - 9, '#fff', 13);
       continue;
     }
     // 일반 몹
     if (SPR.ready) {   // 도트 몹
       if (t >= 3) glow(e.x, e.y, e.r * 1.9, t === 3 ? '155,89,230' : '90,90,120', .5);
       const sqm = 1 + 0.07 * Math.sin(T * 9 + e.x * .07), sm = e.r * 3.1;
-      ctx.save(); ctx.translate(e.x, e.y - e.r * .2); ctx.scale(1 / sqm, sqm); if (!drawMon(Math.min(9, tr), 0, 0, sm * 1.28, monFlip(Math.min(9, tr), lx), e.flash > 0 ? 1 : e.slow > 0 ? 2 : 0)) drawTile(MOB_SPR[Math.min(9, tr)], 0, 0, sm, lx < 0, e.flash > 0 ? 1 : e.slow > 0 ? 2 : 0); ctx.restore();
+      ctx.save(); ctx.translate(e.x, e.y - e.r * .2); ctx.scale(1 / sqm, sqm); if (!drawMon(G.abyss ? tr % 10 : Math.min(9, tr), 0, 0, sm * 1.28, monFlip(G.abyss ? tr % 10 : Math.min(9, tr), lx), e.flash > 0 ? 1 : e.slow > 0 ? 2 : 0)) drawTile(MOB_SPR[Math.min(9, tr)], 0, 0, sm, lx < 0, e.flash > 0 ? 1 : e.slow > 0 ? 2 : 0); ctx.restore();
       continue;
     }
     const spr = mobSprite(t, tr, Math.round(e.r), e.flash > 0 ? 1 : e.slow > 0 ? 2 : 0), S = spr.width, sq = 1 + 0.07 * Math.sin(T * 9 + e.x * .07), dw = S * sq, dh = S / sq;
@@ -3488,7 +3576,7 @@ function render() {
     ctx.font = 'bold ' + Math.round(13 * UI) + 'px ' + FONT; ctx.fillStyle = G.combo > 0 ? '#ffd9a0' : 'rgba(255,255,255,.75)';
     ctx.fillText(G.combo > 0 ? '🔥 연속 정답 ' + G.combo + '콤보' : '제때 맞혀 연속 정답을 쌓아요', gx + gw / 2, 42);
   }
-  { const info = RANKS[G.rank || 0].name + '  |  정답 ' + G.correct + '개  |  보스 ' + G.bossKills + '/' + BOSS_GOAL + '  |  ' + fmtTime(G.time);
+  { const info = G.abyss ? '🌋 ' + (G.bossKills + 1) + '층  |  정답 ' + G.correct + '개  |  ' + fmtTime(G.time) : RANKS[G.rank || 0].name + '  |  정답 ' + G.correct + '개  |  보스 ' + G.bossKills + '/' + BOSS_GOAL + '  |  ' + fmtTime(G.time);
     let fs = 17; ctx.font = 'bold ' + fs + 'px ' + FONT;
     while (fs > 10 && ctx.measureText(info).width > W - 16 - 664) { fs--; ctx.font = 'bold ' + fs + 'px ' + FONT; }   // 필살기 게이지와 안 겹치게 글자 크기 조절
     ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.fillText(info, W - 16, 28);
