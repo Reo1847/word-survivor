@@ -791,7 +791,7 @@ function balRegX(group, id, label, get, set) { BAL.push({ id, group, label, def:
 [['abyss', 'abyss_grow', '10층 이후 층마다 적 강화 배율 (1.12 = 12%씩)', 1.12], ['abyss', 'abyss_aspdCap', '공격 속도 상한 (0.5 = +50%)', 0.5], ['abyss', 'abyss_spdCap', '이동 속도 상한 (0.35 = +35%)', 0.35],
  ['abyss', 'abyss_crit', '넘친 공속 → 치명타 확률 환산 (넘친 값 × 이 수)', 0.6], ['abyss', 'abyss_dodge', '넘친 이속 → 회피 확률 환산 (넘친 값 × 이 수)', 0.6], ['abyss', 'abyss_critMax', '치명타 확률 최대', 0.5], ['abyss', 'abyss_dodgeMax', '회피 확률 최대', 0.3],
  ['boss', 'boss_brFirst', '최종 보스 첫 브레스까지(초)', 3], ['boss', 'boss_brWarn', '브레스 경고 시간(초)', 1.2], ['boss', 'boss_brFire', '브레스 발사 시간(초)', 3], ['boss', 'boss_brCd', '브레스 후 다음 경고까지(초)', 8],
- ['boss', 'boss_brDmg', '브레스 피해 (보스 공격력 배율)', 0.55], ['boss', 'boss_brLen', '브레스 길이(px)', 340], ['boss', 'boss_brTurn', '브레스가 플레이어를 따라 도는 속도(rad/초)', 1.3],
+ ['boss', 'boss_brDmg', '브레스 피해 (보스 공격력 배율)', 0.55], ['boss', 'boss_brLen', '브레스 길이(px)', 340], ['boss', 'boss_brMove', '브레스 발사 중 보스 이동속도 배율', 0.5], ['boss', 'boss_brTurn', '브레스가 플레이어를 따라 도는 속도(rad/초)', 1.3],
  ['abyss', 'abyss_enSpd', '무한 심연 적 최대 속도', 160], ['abyss', 'abyss_starMul', '무한 심연 별 보상 배율', 4]].forEach(([g, id, label, def]) => balReg(g, id, label, def));
 RANKS.forEach((r, i) => {
   [['hp', '적 체력 배율'], ['dmg', '적 공격 배율'], ['spd', '적 속도 배율'], ['spawn', '등장 간격 배율 (작을수록 많이 나옴)'], ['cap', '동시 등장 수 배율'], ['reward', '별 보상 배율'], ['gear', '장비 수치 배율 (이 등급에서 얻는 장비)']]
@@ -1223,7 +1223,7 @@ function breathUpdate(e, dt, p, sp, armorPct) {
     } else { hurt(Math.max(1, Math.ceil((e.dmg || 5) * B.boss_brDmg * (1 - armorPct)))); sfx('hit'); }
   }
   if (b.t <= 0) { b.st = 'idle'; b.t = B.boss_brCd; }
-  return 0;
+  return sp * B.boss_brMove;   // 발사 중에는 이동속도 감소(기본 50%)
 }
 function drawBreaths() {   // 경고(빨간 느낌표) / 불길 그리기
   for (const e of G.enemies) {
@@ -1533,7 +1533,7 @@ function showTitle() {
     '<div class="btns"><div class="btn" data-act="modes">게임 시작</div>' + (abyssOpen() ? '<div class="btn" data-act="abyss" style="background:linear-gradient(#a64dff,#5a1fb0)">🌋 무한 심연</div>' : '<div class="btn alt" data-act="abyss" style="opacity:.55" title="아크네메시스 클리어 시 열려요">🔒 무한 심연</div>') + '<div class="btn alt" data-act="ranks">🏅 등급 선택</div>' + (abyssOpen() ? '<div class="btn alt" data-act="abyss-rank">👑 순위</div>' : '') + '</div>' +
     '<div class="btns" style="margin-top:calc(1.4 * var(--u))"><div class="btn sm alt" data-act="shop">⭐ 성장 상점</div><div class="btn sm alt" data-act="gear">🎒 장비 (' + META.gear.bag.length + ')</div><div class="btn sm alt" data-act="chars">🧙 캐릭터</div><div class="btn sm alt" data-act="vocab">📖 단어장 (' + WORDS.length + '개)</div><div class="btn sm alt" data-act="sync">' + (SYNC.uid ? '☁️ ' + esc(SYNC.id) : '☁️ 계정 동기화') + '</div><div class="btn sm alt" data-act="backup">💾 백업·옮기기</div><div class="btn sm alt" data-act="help">❓ 방법</div></div>' +
     (STORAGE_OK ? '' : '<p style="color:#ffb703;font-size:calc(1.6 * var(--u));margin-top:calc(1 * var(--u))">⚠ 이 방식으로 연 화면에서는 기록이 저장되지 않아요. 💾 백업으로 옮기거나 파일을 직접 크롬으로 열어 주세요.</p>') +
-    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v67 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
+    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v68 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
   onTitle = true;
 }
 // ---------- 관리자 화면 ----------
