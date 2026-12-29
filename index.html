@@ -102,6 +102,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .card .lv{font-size:calc(1.5 * var(--u));color:#e0457b;font-weight:bold;margin-bottom:calc(.6 * var(--u))}
 .card .ds{font-size:calc(1.5 * var(--u));color:#555}
 .cards.four .card{width:calc(19.5 * var(--u));padding:calc(1.8 * var(--u)) calc(1 * var(--u))}
+.cards.four.sm{margin-top:calc(.6 * var(--u))}.cards.four.sm .card{padding:calc(.6 * var(--u)) calc(1 * var(--u))}.cards.sm .card .ic{font-size:calc(3.4 * var(--u))}.cards.sm .card .nm{margin:calc(.2 * var(--u)) 0}
 .card.off{opacity:.4;cursor:not-allowed}
 .card.off:hover{border-color:transparent;transform:none}
 .vdate{display:flex;gap:calc(1 * var(--u));justify-content:center;align-items:center;margin-bottom:calc(.8 * var(--u))}
@@ -134,7 +135,7 @@ input,textarea{font-family:inherit;font-size:calc(1.8 * var(--u));padding:calc(.
 .vadd{display:flex;gap:calc(1 * var(--u));justify-content:center;align-items:center;margin-bottom:calc(.6 * var(--u))}
 .vadd input{width:calc(22 * var(--u))}
 .vmsg{min-height:calc(2.6 * var(--u));font-size:calc(1.6 * var(--u));color:#ffd23f;margin-bottom:calc(.4 * var(--u))}
-.vlist{background:rgba(255,255,255,.12);border-radius:calc(1.2 * var(--u));padding:calc(.6 * var(--u)) calc(1.5 * var(--u));max-height:calc(19 * var(--u));overflow-y:auto;text-align:left;margin:0 auto calc(1 * var(--u));width:calc(60 * var(--u))}
+.vlist{background:rgba(255,255,255,.12);border-radius:calc(1.2 * var(--u));padding:calc(.6 * var(--u)) calc(1.5 * var(--u));max-height:calc(15 * var(--u));overflow-y:auto;text-align:left;margin:0 auto calc(1 * var(--u));width:calc(60 * var(--u))}
 .vrow{display:flex;align-items:center;gap:calc(1.5 * var(--u));font-size:calc(1.8 * var(--u));padding:calc(.35 * var(--u)) 0;border-bottom:1px solid rgba(255,255,255,.15)}
 .vrow b{width:calc(20 * var(--u))}.vrow span{flex:1}
 .vrow i{font-style:normal;cursor:pointer;color:#ff8a9b;padding:0 calc(.8 * var(--u))}
@@ -562,6 +563,7 @@ const MAX_WEAPONS = 5;    // 한 판에 가질 수 있는 무기 수 (빌드를 
 const WEAPON_IDS = ['bolt', 'orbit', 'wave', 'lightning', 'boomerang', 'fire', 'frost', 'shield', 'pet'];
 const WEAPON_UNLOCK_COST = 50;
 const META_KEY = 'wordSurvivorMeta';
+const WORD_MAX = 1000;   // 단어장 최대 단어 수
 // ---------- 관리자 모드 (비밀번호 입력 후 입장): 테스트용 설정으로 시작 / 수치 확인 ----------
 // ※ 이 비밀번호는 화면 속 코드에 들어 있어서 보안용이 아니라 아이들이 실수로 못 들어가게 하는 용도예요.
 const ADMIN_PW = '184700';
@@ -608,14 +610,18 @@ const maxRankOf = cl => { let m = 0; cl.forEach((c, i) => { if (c >= RANK_CLEARS
 const rankTitle = i => RANKS[i].name + ' 정복자';
 const topTitle = () => { for (let i = RANKS.length - 1; i >= 0; i--) if (META.rankClears[i] >= RANK_CLEARS_FOR_TITLE) return i; return -1; };
 function cleanProfile(m) {   // 학습 기록/등급 기록 정리 (저장·가져오기 공통)
-  const r = { learned: {}, days: [], totalCorrect: 0, rank: 0, rankClears: RANKS.map(() => 0) };
+  const r = { learned: {}, late: {}, days: [], totalCorrect: 0, rank: 0, rankClears: RANKS.map(() => 0) };
   if (!m || typeof m !== 'object') return r;
   if (m.learned && typeof m.learned === 'object') {
     let n = 0;
     for (const k of Object.keys(m.learned)) {
       const v = m.learned[k];
-      if (typeof k === 'string' && k.length <= 24 && Number.isFinite(v) && v >= 1) { r.learned[k] = Math.min(99999, Math.floor(v)); if (++n >= 600) break; }
+      if (typeof k === 'string' && k.length <= 24 && Number.isFinite(v) && v >= 1) { r.learned[k] = Math.min(99999, Math.floor(v)); if (++n >= 1200) break; }
     }
+  }
+  if (m.late && typeof m.late === 'object') {   // 늦게(시간 초과 후) 맞힌 횟수: 정답률 계산용
+    let n = 0;
+    for (const k of Object.keys(m.late)) { const v = m.late[k]; if (k.length <= 24 && Number.isFinite(v) && v >= 1) { r.late[k] = Math.min(99999, Math.floor(v)); if (++n >= 1200) break; } }
   }
   if (Array.isArray(m.days)) r.days = Array.from(new Set(m.days.filter(isDate))).sort().slice(-800);
   if (Number.isFinite(m.totalCorrect)) r.totalCorrect = Math.max(0, Math.min(9999999, Math.floor(m.totalCorrect)));
@@ -625,9 +631,10 @@ function cleanProfile(m) {   // 학습 기록/등급 기록 정리 (저장·가�
   return r;
 }
 // 정답을 맞힐 때마다 학습 기록을 남김: 학습한 단어(중복 없이), 학습한 날, 총 정답 수
-function trackLearn(word) {
+function trackLearn(word, late) {
   const k = word.en.trim().toLowerCase().slice(0, 24);
-  if (Object.keys(META.learned).length < 600 || META.learned[k]) META.learned[k] = (META.learned[k] || 0) + 1;
+  if (late && (Object.keys(META.late).length < 1200 || META.late[k])) META.late[k] = (META.late[k] || 0) + 1;
+  if (Object.keys(META.learned).length < 1200 || META.learned[k]) META.learned[k] = (META.learned[k] || 0) + 1;
   META.totalCorrect++;
   const t = todayStr();
   if (META.days[META.days.length - 1] !== t) { META.days.push(t); if (META.days.length > 800) META.days.shift(); }
@@ -835,16 +842,41 @@ const SHOP_ITEMS = [
   { id: 'mastery', icon: '🌱', name: '시작 무기 숙련',  desc: '시작 무기 레벨 +1 (빨리 만렙·진화!)', max: 2,  cost: l => 80 + 80 * l },
   { id: 'reroll',  icon: '🔄', name: '다시 뽑기',       desc: '레벨업 카드 다시 뽑기 +1회 (기본 1회)', max: 3,  cost: l => 40 + 40 * l },
   { id: 'gauge',   icon: '💣', name: '필살기 시작 게이지', desc: '시작할 때 필살기 게이지 +20%',      max: 3,  cost: l => 40 + 30 * l },
+  { id: 'xpb',     icon: '📈', name: '경험치 보너스',   desc: '정답으로 얻는 경험치 +5%',           max: 5,  cost: l => 60 + 60 * l },
+  { id: 'stb',     icon: '🌟', name: '별 보너스',       desc: '한 판이 끝날 때 받는 별 +5%',         max: 5,  cost: l => 100 + 100 * l },
+  { id: 'heal',    icon: '💚', name: '정답 회복',       desc: '정답을 맞힐 때마다 체력 +1',          max: 3,  cost: l => 150 + 150 * l },
 ];
+// ---------- 꾸미기 (능력치는 그대로, 별로 구입) ----------
+const COS = {
+  skin: { label: '🎨 캐릭터 색', items: [
+    { id: 'rose', name: '장미빛', cost: 150, f: 'hue-rotate(-35deg) saturate(1.3)' }, { id: 'forest', name: '숲빛', cost: 150, f: 'hue-rotate(90deg)' },
+    { id: 'ocean', name: '바다빛', cost: 150, f: 'hue-rotate(170deg)' }, { id: 'gold', name: '황금빛', cost: 300, f: 'sepia(1) saturate(2.4)' },
+    { id: 'violet', name: '보랏빛', cost: 300, f: 'hue-rotate(240deg)' }] },
+  aura: { label: '✨ 오라', items: [
+    { id: 'ember', name: '불꽃', cost: 200, c: '#ff7a1a' }, { id: 'frost', name: '얼음', cost: 200, c: '#6fd8ff' }, { id: 'volt', name: '번개', cost: 200, c: '#ffe14a' },
+    { id: 'leaf', name: '숲', cost: 300, c: '#5be37a' }, { id: 'galaxy', name: '은하(무지개)', cost: 500, c: '' }] },
+  tag: { label: '🏷️ 칭호', items: [
+    { id: 't1', name: '🌟 단어 요정', cost: 100 }, { id: 't2', name: '⚔️ 용사', cost: 150 }, { id: 't3', name: '📚 책벌레', cost: 150 },
+    { id: 't4', name: '🔥 불꽃 천재', cost: 250 }, { id: 't5', name: '👑 단어 왕', cost: 500 }, { id: 't6', name: '🐉 용 사냥꾼', cost: 800 }] },
+};
+function cleanCos(c) {
+  const r = { own: {}, sel: { skin: '', aura: '', tag: '' } };
+  if (c && typeof c === 'object') for (const k of Object.keys(COS)) {
+    for (const it of COS[k].items) if (c.own && c.own[k + ':' + it.id] === true) r.own[k + ':' + it.id] = true;
+    if (c.sel && typeof c.sel[k] === 'string' && r.own[k + ':' + c.sel[k]]) r.sel[k] = c.sel[k];
+  }
+  return r;
+}
+const cosItem = k => { const id = META.cos && META.cos.sel[k]; return id ? COS[k].items.find(i => i.id === id) : null; };
 function loadMeta() {
-  const m = { stars: 0, hp: 0, armor: 0, mastery: 0, reroll: 0, gauge: 0, unlocked: { bolt: true }, start: '', clears: 0, bestBoss: 0, gear: cleanGear(null), chars: { mage: true }, char: 'mage', ...cleanProfile(null) };
+  const m = { stars: 0, hp: 0, armor: 0, mastery: 0, reroll: 0, gauge: 0, xpb: 0, stb: 0, heal: 0, cos: cleanCos(null), unlocked: { bolt: true }, start: '', clears: 0, bestBoss: 0, gear: cleanGear(null), chars: { mage: true }, char: 'mage', ...cleanProfile(null) };
   try {
     const raw = JSON.parse(localStorage.getItem(META_KEY) || 'null');
     if (raw && typeof raw === 'object') {
       for (const k of Object.keys(m)) if (k !== 'unlocked' && k !== 'start' && Number.isFinite(raw[k])) m[k] = raw[k];
       if (raw.unlocked && typeof raw.unlocked === 'object') Object.assign(m.unlocked, raw.unlocked);
       if (typeof raw.start === 'string') m.start = raw.start;
-      m.gear = cleanGear(raw.gear);
+      m.gear = cleanGear(raw.gear); m.cos = cleanCos(raw.cos);
       const cc = cleanChars(raw.chars, raw.char); m.chars = cc.owned; m.char = cc.sel;
       Object.assign(m, cleanProfile(raw));
       if (m.start === 'bolt') m.start = '';   // 예전 저장: 기본 무기였던 값은 '캐릭터 기본'으로
@@ -897,7 +929,25 @@ const PANEL_W = 180;              // 좌측 '내 능력' 패널 폭 (플레이 �
 const HUD_H = 54;                 // 상단 HP/XP 바 영역 높이 (플레이 영역 위에 별도로 둠)
 let CW = W + PANEL_W;           // 전체 캔버스 폭
 const CH = H + HUD_H;             // 전체 캔버스 높이
-const QUESTION_TIME = 5;          // 문제 제한시간(초)
+let QUESTION_TIME = 5;            // 문제 제한시간(초) - 도전 옵션에 따라 4·3초로 줄어듦
+let ACT = {}, NEWACT = null;      // 이번 판에 적용 중인 도전 옵션 / 다음 판에 적용할 옵션
+// ---------- 도전 옵션: 골라서 어렵게 하면 별 보상이 늘어남 ----------
+const CHALS = [
+  { id: 't4',    grp: 'time', icon: '⏱️', name: '제한시간 4초',  bonus: .2,  desc: '문제 시간이 5초 → 4초' },
+  { id: 't3',    grp: 'time', icon: '⏱️', name: '제한시간 3초',  bonus: .5,  desc: '문제 시간이 5초 → 3초' },
+  { id: 'conf',  icon: '🌀', name: '헷갈리는 보기', bonus: .2,  desc: '철자나 뜻이 비슷한 오답이 나와요' },
+  { id: 'ear',   grp: 'kind', icon: '👂', name: '듣기 문제',    bonus: .3,  desc: '영어 단어가 글자 없이 소리로만 나와요' },
+  { id: 'rev',   grp: 'kind', icon: '🔁', name: '뜻→영어만',    bonus: .2,  desc: '모든 문제가 한글을 보고 영어를 골라요' },
+  { id: 'nohl',  icon: '💔', name: '회복 불가',    bonus: .25, desc: '체력이 절대 회복되지 않아요' },
+  { id: 'swarm', icon: '👹', name: '적 2배',       bonus: .4,  desc: '적이 2배로 많이 나와요' },
+  { id: 'dark',  icon: '🌫️', name: '시야 제한',    bonus: .3,  desc: '멀리 있는 적이 안 보여요' },
+];
+const CHAL_KEY = 'wordSurvivorChal';
+let CHAL = {};
+try { const r = JSON.parse(localStorage.getItem(CHAL_KEY) || '{}'); for (const c of CHALS) if (r && r[c.id] === true) CHAL[c.id] = true; } catch (e) {}
+function saveChal() { try { localStorage.setItem(CHAL_KEY, JSON.stringify(CHAL)); } catch (e) {} }
+const chalMul = o => 1 + CHALS.reduce((a, c) => a + (o && o[c.id] ? c.bonus : 0), 0);   // 별 보상 배율
+const fmtMul = v => String(Math.round(v * 100) / 100);
 const PENALTY_PER_SEC = 1;        // 시간 초과 후 초당 피해
 const FONT = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';   // 게임 화면 글자: 읽기 편한 고딕 (인터넷이 없으면 기본 글꼴로 대체)
 try { if (document.fonts && document.fonts.load) { document.fonts.load('700 20px "Noto Sans KR"').catch(() => {}); document.fonts.load('20px Jua').catch(() => {}); } } catch (e) {} 
@@ -986,6 +1036,7 @@ for (const d of EVO_DEF) {
 
 // ---------- 게임 초기화 ----------
 function newGame() {
+  ACT = NEWACT || {}; NEWACT = null; QUESTION_TIME = ACT.t3 ? 3 : ACT.t4 ? 4 : 5;   // 도전 옵션 적용
   G = {
     player: { x: W / 2, y: H / 2, r: 16, hp: B.player_hp + 10 * META.hp, maxHp: B.player_hp + 10 * META.hp, speed: B.player_speed, invuln: 0 },
     weapons: { bolt: 1, orbit: 0, wave: 0, lightning: 0, boomerang: 0, fire: 0, frost: 0, shield: 0, pet: 0 },
@@ -1036,6 +1087,18 @@ function pickWord() {
   return w;
 }
 
+// 비슷한 단어 고르기: 철자/뜻이 닮을수록, 늦게 맞힌 단어일수록 점수가 높음
+function lev(a, b) {
+  const m = a.length, n = b.length, d = [];
+  for (let i = 0; i <= m; i++) { d[i] = [i]; }
+  for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[m][n];
+}
+function simS(a, b) { a = String(a).toLowerCase(); b = String(b).toLowerCase(); return 1 - lev(a, b) / (Math.max(a.length, b.length) || 1) + (a[0] === b[0] ? .1 : 0); }
+function similarWords(cands, w) {
+  return cands.map(x => ({ x, s: .6 * simS(x.en, w.en) + .4 * simS(x.ko, w.ko) + (G.missed[x.en] ? .3 : 0) + Math.random() * .2 })).sort((a, b) => b.s - a.s).map(o => o.x);
+}
 function nextQuestion() {
   const w = pickWord();
   // 오답 3개: 다른 단어들의 뜻 중에서 무작위 선택
@@ -1043,14 +1106,22 @@ function nextQuestion() {
   const enKey = x => x.en.trim().toLowerCase();
   let revWrongs = shuffle(pool().filter(x => enKey(x) !== enKey(w) && x.ko !== w.ko)).slice(0, 3).map(x => x.en);
   if (revWrongs.length < 3) revWrongs = shuffle(pool().filter(x => enKey(x) !== enKey(w))).slice(0, 3).map(x => x.en);   // 뜻이 겹쳐도 영어만 다르면 허용
-  const rev = Math.random() < 0.5 && revWrongs.length === 3;
-  const wrongs = rev ? revWrongs : shuffle(pool().filter(x => x.ko !== w.ko)).slice(0, 3).map(x => x.ko);
+  const ear = !!ACT.ear && VOICE.on && !!window.speechSynthesis;   // 듣기 문제(소리가 꺼져 있으면 글자로 보여줌)
+  let rev = Math.random() < 0.5 && revWrongs.length === 3;
+  if (ACT.rev && revWrongs.length === 3) rev = true;
+  if (ear) rev = false;
+  let wrongs = null;
+  if (ACT.conf) {   // 헷갈리는 보기: 비슷한 단어의 뜻/영어를 오답으로
+    const cands = pool().filter(x => rev ? (enKey(x) !== enKey(w) && x.ko !== w.ko) : x.ko !== w.ko);
+    if (cands.length >= 3) wrongs = similarWords(cands, w).slice(0, 3).map(x => rev ? x.en : x.ko);
+  }
+  if (!wrongs) wrongs = rev ? revWrongs : shuffle(pool().filter(x => x.ko !== w.ko)).slice(0, 3).map(x => x.ko);
   // 정답 구역: 현재 서 있는 구역을 포함해 4개 구역 중 완전 무작위 (연속으로 같은 구역이 나와도 됨)
   const correct = Math.floor(Math.random() * 4);
   const labels = [];
   let k = 0;
   for (let i = 0; i < 4; i++) labels[i] = (i === correct) ? (rev ? w.en : w.ko) : wrongs[k++];
-  G.q = { word: w, rev, top: rev ? w.ko : w.en, bottom: rev ? w.en : w.ko, labels, correct, timeLeft: QUESTION_TIME, over: 0, done: false, feedback: 0, fbMax: 1, wasOver: false };
+  G.q = { word: w, rev, top: rev ? w.ko : w.en, bottom: rev ? w.en : w.ko, labels, correct, ear, sayT: 3, timeLeft: QUESTION_TIME, over: 0, done: false, feedback: 0, fbMax: 1, wasOver: false };
 }
 
 // ---------- 피해 처리 ----------
@@ -1070,12 +1141,12 @@ function solve() {
   // 정답 뒤 가운데에 '영어 + 뜻'을 잠깐 보여줌 (늦게 맞힌 경우엔 더 오래: 뭔지 모르고 넘어가지 않게)
   q.feedback = q.fbMax = q.wasOver ? 2.6 : 1.6;
   G.correct++;
-  trackLearn(q.word);
+  trackLearn(q.word, q.wasOver);
   // 5초가 끝날 때 정답 구역에 있었으면(=제때 정답) 15XP, 늦게 도달했으면 10XP
   const fast = !q.wasOver;
   // 연속 정답(콤보): 제때 맞히면 +1, 늦게 맞히면 끊김. 콤보가 쌓일수록 XP 보너스(최대 +10)
   if (fast) { G.fast++; G.combo++; G.bestCombo = Math.max(G.bestCombo, G.combo); } else G.combo = 0;
-  const gain = Math.round(((fast ? B.xp_fast : B.xp_late) + (fast ? Math.min(10, (G.combo - 1) * 2) : 0)) * (1 + G.gear.xp));
+  const gain = Math.round(((fast ? B.xp_fast : B.xp_late) + (fast ? Math.min(10, (G.combo - 1) * 2) : 0)) * (1 + G.gear.xp + 0.05 * META.xpb));
   G.xp += gain;
   sfx(fast ? 'ok' : 'late', G.combo);
   // 필살기 게이지: 제때 맞히면 +25, 늦게 맞히면 +10
@@ -1086,7 +1157,8 @@ function solve() {
   G.seen.add(q.word);
   if (q.wasOver) { G.late++; G.missed[q.word.en] = (G.missed[q.word.en] || 0) + 1; }
   const p = G.player;
-  if (curChar().heal) p.hp = Math.min(p.maxHp, p.hp + curChar().heal);   // 요정사 패시브: 정답 시 체력 회복
+  const hh = (curChar().heal || 0) + META.heal;
+  if (hh && !ACT.nohl) p.hp = Math.min(p.maxHp, p.hp + hh);   // 요정사 패시브: 정답 시 체력 회복
   G.texts.push({ x: p.x, y: p.y - 30, t: (fast ? (G.combo >= 2 ? G.combo + '콤보! ' : '정답! ') : '늦은 정답 ') + '+' + gain + 'XP', c: '#1ba54a', life: 1.2 });
   if (G.correct % 10 === 0 && (G.abyss || G.bossN < BOSS_GOAL)) spawnBoss();   // 10문제 맞힐 때마다 중간 보스 등장
   if (G.xp >= G.xpNext) levelUp();
@@ -1331,7 +1403,7 @@ function finishRun(win) {
   if (G.abyss) { finishAbyss(); return; }
   // 별 = 정답 1개당 1 + 제때 맞힌 정답 1개당 1 + 보스 1마리당 5 + (클리어 +30)
   const rk = RANKS[G.rank || 0];
-  const parts = Math.round((G.correct + G.fast + G.bossKills * 5 + (win ? 60 : 0)) * rk.reward);   // 등급이 높을수록 별을 더 받음
+  const parts = Math.round((G.correct + G.fast + G.bossKills * 5 + (win ? 60 : 0)) * rk.reward * chalMul(ACT) * (1 + 0.05 * META.stb));   // 등급·도전 옵션·별 보너스
   META.stars += parts;
   let rkMsg = '<p>' + rk.icon + ' <b style="color:' + rk.color + '">' + rk.name + '</b> 등급' + (rk.reward > 1 ? ' · 별 ×' + rk.reward : '') + '</p>';
   if (win) {
@@ -1341,6 +1413,7 @@ function finishRun(win) {
     rkMsg = '<div class="list">' + rk.icon + ' <b style="color:' + rk.color + '">' + rk.name + '</b> 등급 클리어! (' + Math.min(c, RANK_CLEARS_FOR_TITLE) + ' / ' + RANK_CLEARS_FOR_TITLE + ')' +
       (c === RANK_CLEARS_FOR_TITLE ? '<br>🏆 <b>새 칭호 획득: ' + rankTitle(G.rank) + '!</b>' : '') + '</div>';
   }
+  { const cm = chalMul(ACT); if (cm > 1) rkMsg += '<p>☠ 도전 옵션 보너스 · 별 ×' + fmtMul(cm) + '</p>'; }
   META.bestBoss = Math.max(META.bestBoss, G.bossKills);
   saveMeta();
   sfx(win ? 'clear' : 'over');
@@ -1523,7 +1596,7 @@ function showTitle() {
   }
   const rkc = META.rankClears[META.rank];
   showOverlay('<div class="panel dash"><h1>📚 단어 서바이버</h1>' +
-    '<div class="prof"><span class="badge">' + cIcon(ch) + ' ' + ch.name + '</span>' +
+    '<div class="prof"><span class="badge">' + cIcon(ch) + ' ' + ch.name + '</span>' + (cosItem('tag') ? '<span class="badge">' + cosItem('tag').name + '</span>' : '') +
     '<span class="badge" style="color:' + rk.color + '">' + rk.icon + ' ' + rk.name + ' 등급 · 클리어 ' + Math.min(rkc, RANK_CLEARS_FOR_TITLE) + '/' + RANK_CLEARS_FOR_TITLE + '</span>' +
     (ti >= 0 ? '<span class="badge" style="color:' + RANKS[ti].color + '">🏆 ' + rankTitle(ti) + '</span>' : '<span class="badge" style="opacity:.6">🏆 칭호 없음 (같은 등급 3번 클리어!)</span>') + '</div>' +
     '<div class="stats">' + stat(learned + '개', '📖 학습한 단어 (단어장 ' + WORDS.length + '개 중)') + stat(studyStreak() + '일', '\uE001 연속 학습') + stat(META.days.length + '일', '📅 총 학습일') +
@@ -1531,9 +1604,9 @@ function showTitle() {
     '<div class="dcols"><div class="dbox"><h3>⬆ 내 업그레이드 (성장 상점)</h3>' + ups + '<div class="drow"><span>⭐ 보유 별</span><i>' + META.stars + '</i></div></div>' +
     '<div class="dbox"><h3>🎒 착용 장비</h3>' + eqs + '</div></div>' +
     '<div class="btns"><div class="btn" data-act="modes">게임 시작</div>' + (abyssOpen() ? '<div class="btn" data-act="abyss" style="background:linear-gradient(#a64dff,#5a1fb0)">🌋 무한 심연</div>' : '<div class="btn alt" data-act="abyss" style="opacity:.55" title="아크네메시스 클리어 시 열려요">🔒 무한 심연</div>') + '<div class="btn alt" data-act="ranks">🏅 등급 선택</div>' + (abyssOpen() ? '<div class="btn alt" data-act="abyss-rank">👑 순위</div>' : '') + '</div>' +
-    '<div class="btns" style="margin-top:calc(1.4 * var(--u))"><div class="btn sm alt" data-act="shop">⭐ 성장 상점</div><div class="btn sm alt" data-act="gear">🎒 장비 (' + META.gear.bag.length + ')</div><div class="btn sm alt" data-act="chars">🧙 캐릭터</div><div class="btn sm alt" data-act="vocab">📖 단어장 (' + WORDS.length + '개)</div><div class="btn sm alt" data-act="sync">' + (SYNC.uid ? '☁️ ' + esc(SYNC.id) : '☁️ 계정 동기화') + '</div><div class="btn sm alt" data-act="backup">💾 백업·옮기기</div><div class="btn sm alt" data-act="help">❓ 방법</div></div>' +
+    '<div class="btns" style="margin-top:calc(1.4 * var(--u))"><div class="btn sm alt" data-act="shop">⭐ 성장 상점</div><div class="btn sm alt" data-act="cos">✨ 꾸미기</div><div class="btn sm alt" data-act="gear">🎒 장비 (' + META.gear.bag.length + ')</div><div class="btn sm alt" data-act="chars">🧙 캐릭터</div><div class="btn sm alt" data-act="vocab">📖 단어장 (' + WORDS.length + '개)</div><div class="btn sm alt" data-act="sync">' + (SYNC.uid ? '☁️ ' + esc(SYNC.id) : '☁️ 계정 동기화') + '</div><div class="btn sm alt" data-act="backup">💾 백업·옮기기</div><div class="btn sm alt" data-act="help">❓ 방법</div></div>' +
     (STORAGE_OK ? '' : '<p style="color:#ffb703;font-size:calc(1.6 * var(--u));margin-top:calc(1 * var(--u))">⚠ 이 방식으로 연 화면에서는 기록이 저장되지 않아요. 💾 백업으로 옮기거나 파일을 직접 크롬으로 열어 주세요.</p>') +
-    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v68 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
+    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v71 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
   onTitle = true;
 }
 // ---------- 관리자 화면 ----------
@@ -1735,9 +1808,16 @@ function showModes() {
     const u = UPS.find(x => x.id === id);
     chips += '<div class="wchip' + (META.start === id ? ' sel' : '') + '" data-act="sw" data-id="' + id + '">' + u.icon + ' ' + u.name + '</div>';
   }
+  let chalHtml = '';
+  if (!ABYSS_NEXT) {
+    const cm = chalMul(CHAL);
+    chalHtml = '<p style="margin:calc(1.2 * var(--u)) 0 calc(.3 * var(--u));font-size:calc(1.6 * var(--u))">☠ 도전 옵션 <small style="opacity:.7">(어렵게 할수록 별을 더 받아요' + (cm > 1 ? ' · 지금 별 ×' + fmtMul(cm) : '') + ')</small></p><div class="wgrid">' +
+      CHALS.map(c => '<div class="wchip' + (CHAL[c.id] ? ' sel' : '') + '" data-act="chal" data-id="' + c.id + '" title="' + c.desc + '">' + c.icon + ' ' + c.name + ' +' + Math.round(c.bonus * 100) + '%</div>').join('') + '</div>' +
+      '<p style="margin:calc(.3 * var(--u)) 0 0;font-size:calc(1.3 * var(--u));opacity:.75">' + (CHALS.filter(c => CHAL[c.id]).map(c => c.name + ': ' + c.desc).join(' / ') || '누르면 켜고 끌 수 있어요.') + '</p>';
+  }
   showOverlay('<div class="panel"><h2>' + (ABYSS_NEXT ? '🌋 무한 심연 · ' : '') + '어떤 단어로 게임할까요?</h2>' + (ABYSS_NEXT ? '<p>끝없이 올라가는 도전! 보스를 잡을 때마다 한 층씩 올라가고 적은 점점 강해져요.<br>공격·이동 속도에는 상한이 있고, 넘친 만큼은 <b>치명타·회피</b>로 바뀌어요.</p>' : '') + '<p>오늘은 ' + todayStr() + ' · 캐릭터 <b>' + cIcon(ch) + ' ' + ch.name + '</b> · 등급 <b style="color:' + RANKS[META.rank].color + '">' + RANKS[META.rank].icon + ' ' + RANKS[META.rank].name + '</b></p>' +
-    '<div class="cards four">' + cards + '</div>' +
-    '<p style="margin:calc(1.6 * var(--u)) 0 calc(.3 * var(--u));font-size:calc(1.6 * var(--u))">시작 무기 <small style="opacity:.7">(상점에서 무기를 해금하면 골라서 시작할 수 있어요)</small></p><div class="wgrid">' + chips + '</div>' +
+    '<div class="cards four' + (ABYSS_NEXT ? '' : ' sm') + '">' + cards + '</div>' +
+    '<p style="margin:calc(1.6 * var(--u)) 0 calc(.3 * var(--u));font-size:calc(1.6 * var(--u))">시작 무기 <small style="opacity:.7">(상점에서 무기를 해금하면 골라서 시작할 수 있어요)</small></p><div class="wgrid">' + chips + '</div>' + chalHtml +
     '<div class="btns" style="margin-top:calc(1 * var(--u))"><div class="btn sm alt" data-act="title">← 처음으로</div>' +
     '<div class="btn sm alt" data-act="chars-m">🧙 캐릭터 바꾸기</div>' +
     '<div class="btn sm alt" data-act="ranks-m">🏅 등급 바꾸기</div>' +
@@ -1770,6 +1850,22 @@ function showShop(msg) {
     '<div class="btns"><div class="btn sm" data-act="back">← 돌아가기</div></div>' + KEYHINT + '</div>');
 }
 
+// ---------- 꾸미기 화면 ----------
+function showCos(msg) {
+  let html = '';
+  for (const k of Object.keys(COS)) {
+    const g = COS[k];
+    let chips = '<div class="wchip' + (!META.cos.sel[k] ? ' sel' : '') + '" data-act="cos-pick" data-k="' + k + '" data-id="">기본(없음)</div>';
+    for (const it of g.items) {
+      const own = META.cos.own[k + ':' + it.id];
+      chips += own ? '<div class="wchip' + (META.cos.sel[k] === it.id ? ' sel' : '') + '" data-act="cos-pick" data-k="' + k + '" data-id="' + it.id + '">' + it.name + '</div>'
+        : '<div class="wchip' + (META.stars >= it.cost ? '' : ' off') + '" data-act="cos-buy" data-k="' + k + '" data-id="' + it.id + '">🔒 ' + it.name + ' ⭐' + it.cost + '</div>';
+    }
+    html += '<p style="margin:calc(1 * var(--u)) 0 calc(.2 * var(--u));font-size:calc(1.6 * var(--u))">' + g.label + '</p><div class="wgrid">' + chips + '</div>';
+  }
+  showOverlay('<div class="panel shop"><h2>✨ 꾸미기</h2><div class="stars">보유 ⭐ ' + META.stars + '</div><div class="vmsg">' + esc(msg || '꾸미기는 능력치에는 영향이 없어요. 멋지게 꾸며 보세요!') + '</div>' + html +
+    '<div class="btns"><div class="btn sm" data-act="back">← 돌아가기</div></div>' + KEYHINT + '</div>');
+}
 // ---------- 캐릭터 화면: 고르기 / 별로 구입 ----------
 let charFrom = 'title';
 function showChars(msg) {
@@ -1835,19 +1931,19 @@ function cleanWords(arr) {   // 가져온 단어를 안전하게 정리 (길이 
     if (seen.has(k)) continue;
     seen.add(k);
     out.push({ en, ko, date: isDate(w.date) ? w.date : todayStr() });
-    if (out.length >= 500) break;
+    if (out.length >= WORD_MAX) break;
   }
   return out;
 }
 function cleanMeta(m) {      // 가져온 별/성장 기록 정리 (허용 범위 밖의 값은 잘라냄)
-  const r = { stars: 0, hp: 0, armor: 0, mastery: 0, reroll: 0, gauge: 0, unlocked: { bolt: true }, start: '', clears: 0, bestBoss: 0, gear: cleanGear(m && m.gear), chars: { mage: true }, char: 'mage', ...cleanProfile(m) };
+  const r = { stars: 0, hp: 0, armor: 0, mastery: 0, reroll: 0, gauge: 0, xpb: 0, stb: 0, heal: 0, cos: cleanCos(null), unlocked: { bolt: true }, start: '', clears: 0, bestBoss: 0, gear: cleanGear(m && m.gear), chars: { mage: true }, char: 'mage', ...cleanProfile(m) };
   if (m && typeof m === 'object') {
     if (Number.isFinite(m.stars)) r.stars = Math.max(0, Math.min(999999, Math.floor(m.stars)));
     for (const it of SHOP_ITEMS) if (Number.isFinite(m[it.id])) r[it.id] = Math.max(0, Math.min(it.max, Math.floor(m[it.id])));
     for (const k of ['clears', 'bestBoss']) if (Number.isFinite(m[k])) r[k] = Math.max(0, Math.min(9999, Math.floor(m[k])));
     if (m.unlocked && typeof m.unlocked === 'object') for (const id of WEAPON_IDS) if (m.unlocked[id] === true) r.unlocked[id] = true;
     if (typeof m.start === 'string' && r.unlocked[m.start] && m.start !== 'bolt') r.start = m.start;
-    const cc = cleanChars(m.chars, m.char); r.chars = cc.owned; r.char = cc.sel;
+    const cc = cleanChars(m.chars, m.char); r.chars = cc.owned; r.char = cc.sel; r.cos = cleanCos(m.cos);
   }
   return r;
 }
@@ -1869,7 +1965,7 @@ function applySave(parsed, mode) {
   const have = new Set(WORDS.map(w => w.en.toLowerCase()));
   for (const w of parsed.words) {
     if (have.has(w.en.toLowerCase())) { had++; continue; }
-    if (WORDS.length >= 500) break;
+    if (WORDS.length >= WORD_MAX) break;
     WORDS.push(w); have.add(w.en.toLowerCase()); added++;
   }
   saveWords();
@@ -1923,7 +2019,9 @@ async function dbReq(method, body) {
 function syncPayload() {   // 서버에 올릴 내용 (서버 키에 쓸 수 없는 글자(. / # $ [ ])는 _ 로 바꿈)
   const learned = {};
   for (const k in META.learned) learned[k.replace(/[.#$\[\]\/]/g, '_')] = META.learned[k];
-  return { app: SAVE_APP, v: 1, at: Date.now(), words: WORDS.map(w => ({ en: w.en, ko: w.ko, date: w.date })), meta: Object.assign({}, META, { learned }) };
+  const late = {};
+  for (const k in META.late) late[k.replace(/[.#$\[\]\/]/g, '_')] = META.late[k];
+  return { app: SAVE_APP, v: 1, at: Date.now(), words: WORDS.map(w => ({ en: w.en, ko: w.ko, date: w.date })), meta: Object.assign({}, META, { learned, late }) };
 }
 function remoteParsed(r) {
   const words = Array.isArray(r.words) ? r.words : Object.values(r.words || {});
@@ -1937,12 +2035,14 @@ function applyRemote(r) {   // 이 기기 내용을 서버 내용으로 교체
 function mergeRemote(r) {   // 양쪽 다 바뀐 경우: 단어는 합치고, 기록은 더 많이 진행한 쪽을 기준으로 학습 기록을 합침
   const p = remoteParsed(r); if (p.error) return false;
   const have = new Set(WORDS.map(w => w.en.toLowerCase()));
-  for (const w of p.words) { if (!have.has(w.en.toLowerCase()) && WORDS.length < 500) { WORDS.push(w); have.add(w.en.toLowerCase()); } }
+  for (const w of p.words) { if (!have.has(w.en.toLowerCase()) && WORDS.length < WORD_MAX) { WORDS.push(w); have.add(w.en.toLowerCase()); } }
   const sc = m => (m.totalCorrect || 0) + Object.keys(m.learned || {}).length + (m.clears || 0) * 50;
   const base = sc(p.meta) > sc(META) ? p.meta : META, other = base === META ? p.meta : META;
   const learned = Object.assign({}, other.learned);
   for (const k in base.learned) learned[k] = Math.max(base.learned[k], learned[k] || 0);
-  base.learned = learned; base.days = Array.from(new Set([].concat(base.days || [], other.days || []))).sort().slice(-800);
+  const late2 = Object.assign({}, other.late);
+  for (const k in base.late) late2[k] = Math.max(base.late[k], late2[k] || 0);
+  base.late = late2; base.learned = learned; base.days = Array.from(new Set([].concat(base.days || [], other.days || []))).sort().slice(-800);
   base.totalCorrect = Math.max(base.totalCorrect || 0, other.totalCorrect || 0);
   SYNC_BUSY = true; META = base; saveWords(); saveMeta(); SYNC_BUSY = false;
   return true;
@@ -2144,6 +2244,36 @@ function spellCheck(en) {
 }
 let spellWarned = '';   // 방금 경고를 보여 준 단어 (같은 단어로 한 번 더 누르면 그대로 저장)
 
+// ---------- 교육부 기본 어휘(영어과 교육과정 별표 3) 자동 추가 ----------
+// 초등(*) 800개 / 중등(**) 1,200개 / 고등(표시 없음) 1,000개. 'en=뜻^다른 철자' 형식, ';'로 구분
+const WB = {
+  1: 'a=하나의;about=~에 대하여;above=위에;across=가로질러;act=행동하다;add=더하다;address=주소;adult=어른;afraid=두려워하는;after=~후에;afternoon=오후;again=다시;against=~에 반대하여;age=나이;ago=~전에;agree=동의하다;ahead=앞에;air=공기;airplane=비행기^aeroplane;album=앨범;all=모든;almost=거의;alone=혼자;along=~을 따라;already=이미;alright=괜찮은;also=또한;always=항상;and=그리고;animal=동물;another=또 다른;answer=대답;any=어떤;apartment=아파트;apple=사과;area=지역;arm=팔;around=주위에;arrive=도착하다;art=미술;as=~처럼;ask=묻다;at=~에서;aunt=이모;autumn=가을;away=멀리;baby=아기;back=뒤;bad=나쁜;badminton=배드민턴;bag=가방;bake=굽다;ball=공;banana=바나나;bank=은행;base=기초;baseball=야구;basket=바구니;basketball=농구;bat=방망이;bath=목욕;be=~이다;beach=해변;bear=곰;beauty=아름다움;because=~때문에;become=~이 되다;bed=침대;bee=벌;beef=소고기;before=~전에;begin=시작하다;behind=뒤에;believe=믿다;bell=종;below=아래에;belt=허리띠;beside=~옆에;between=~사이에;big=큰;bike=자전거;bill=계산서;bird=새;birth=출생;biscuit=비스킷;black=검은색;blood=피;blue=파란색;board=판자;boat=배;body=몸;bone=뼈;book=책;borrow=빌리다;both=둘 다;bottle=병;bottom=바닥;box=상자;boy=소년;brave=용감한;bread=빵;break=깨다;breakfast=아침 식사;bridge=다리;bright=밝은;bring=가져오다;brother=형제;brown=갈색;brush=붓;build=짓다;burn=타다;bus=버스;business=사업;busy=바쁜;but=그러나;butter=버터;button=단추;buy=사다;by=~에 의해;cake=케이크;call=부르다;camera=카메라;camp=캠프;campaign=운동;can=~할 수 있다;candy=사탕;cap=모자;car=자동차;card=카드;care=돌보다;carrot=당근;carry=나르다;case=경우;cash=현금;cat=고양이;catch=잡다;center=중심;certain=확실한;chair=의자;chance=기회;change=바꾸다;cheap=값싼;check=확인하다^cheque;cheese=치즈;chicken=닭;child=어린이;chocolate=초콜릿;choose=고르다;church=교회;circle=원;city=도시;class=수업;clean=깨끗한;clear=분명한;clever=영리한;climb=오르다;clock=시계;close=닫다;clothes=옷;cloud=구름;club=동아리;coat=코트;coffee=커피;cold=추운;collect=모으다;college=대학;color=색깔^colour;come=오다;comic=만화;company=회사;compute=계산하다;condition=상태;congratulate=축하하다;control=통제하다;cook=요리하다;cookie=쿠키^cooky;cool=시원한;corner=모퉁이;cost=비용;could=~할 수 있었다;country=나라;couple=부부;course=과정;court=법원;cousin=사촌;cover=덮다;cow=젖소;crayon=크레용;cream=크림;cross=건너다;cry=울다;culture=문화;cup=컵;curtain=커튼;customer=손님;cut=자르다;dance=춤추다;danger=위험;dark=어두운;date=날짜;daughter=딸;day=날;dead=죽은;death=죽음;decide=결정하다;deep=깊은;delicious=맛있는;design=디자인;desk=책상;dialog=대화^dialogue;die=죽다;difficult=어려운;dinner=저녁 식사;discuss=토론하다;do=하다;doctor=의사;dog=개;doll=인형;door=문;double=두 배의;doughnut=도넛;down=아래로;draw=그리다;dream=꿈;dress=드레스;drink=마시다;drive=운전하다;drop=떨어뜨리다;drum=북;dry=마른;duck=오리;during=~동안;ear=귀;early=일찍;earth=지구;east=동쪽;eat=먹다;egg=달걀;eight=여덟;elephant=코끼리;eleven=열하나;end=끝;energy=에너지;enough=충분한;enter=들어가다;evening=저녁;every=모든;example=예;exercise=운동;eye=눈;face=얼굴;fact=사실;fail=실패하다;fall=떨어지다;family=가족;fan=팬;far=먼;farm=농장;fast=빠른;fat=뚱뚱한;father=아버지;favorite=가장 좋아하는^favourite;feel=느끼다;festival=축제;field=들판;fight=싸우다;file=파일;fill=채우다;film=영화;find=찾다;fine=좋은;finger=손가락;finish=끝내다;fire=불;first=첫째;fish=물고기;five=다섯;fix=고치다;floor=바닥;flower=꽃;fly=날다;focus=집중하다;food=음식;fool=바보;foot=발;football=축구;for=~을 위해;forest=숲;forget=잊다;fork=포크;form=형태;four=넷;fox=여우;free=자유로운;fresh=신선한;friend=친구;from=~에서;front=앞;fruit=과일;full=가득 찬;fun=재미;future=미래;game=게임;garden=정원;gas=가스;gentleman=신사;get=얻다;girl=소녀;give=주다;glad=기쁜;glass=유리;go=가다;goal=목표;god=신;gold=금;good=좋은;goodbye=작별 인사;grandfather=할아버지;grape=포도;grass=풀;gray=회색^grey;great=위대한;green=초록색;ground=땅;group=모둠;grow=자라다;guess=추측하다;guitar=기타;gum=껌;guy=녀석;habit=습관;hair=머리카락;hamburger=햄버거;hand=손;hang=걸다;happy=행복한;hard=단단한;hat=모자;hate=미워하다;have=가지다;he=그;head=머리;heart=심장;heat=열;heavy=무거운;hello=안녕^hey,hi;helmet=헬멧;help=돕다;here=여기;hero=영웅;high=높은;hike=도보 여행;hill=언덕;history=역사;hit=치다;hobby=취미;hold=잡다;holiday=휴일;home=집;homework=숙제;honest=정직한;hope=희망하다;horse=말;hospital=병원;hot=뜨거운;hour=시간;house=집;how=어떻게;however=하지만;human=인간;hundred=백;hunt=사냥하다;hurry=서두르다;husband=남편;I=나;ice=얼음;idea=생각;if=만약 ~라면;image=이미지;in=~안에;inside=안쪽;internet=인터넷;into=~안으로;introduce=소개하다;invite=초대하다;issue=문제;it=그것;jacket=재킷;jam=잼;job=직업;join=참여하다;juice=주스;jump=뛰다;just=단지;keep=유지하다;key=열쇠;kick=차다;kid=아이;kill=죽이다;kind=친절한;king=왕;kiss=입맞추다;kitchen=부엌;knife=칼;know=알다;lady=숙녀;lake=호수;land=땅;large=큰;laser=레이저;last=마지막의;late=늦은;lazy=게으른;learn=배우다;left=왼쪽;leg=다리;lesson=수업;letter=편지;library=도서관;lie=거짓말하다;life=삶;light=빛;like=좋아하다;line=줄;lion=사자;lip=입술;listen=듣다;little=작은;live=살다;long=긴;look=보다;love=사랑하다;low=낮은;luck=운;lunch=점심;mad=화난;mail=우편;make=만들다;man=남자;many=많은;map=지도;marathon=마라톤;market=시장;marry=결혼하다;mathematics=수학^maths;math=수학;may=~일지도 모른다;meat=고기;medal=메달;meet=만나다;member=회원;memory=기억;middle=가운데;might=~일지도 모른다;milk=우유;mind=마음;miss=놓치다;model=모형;money=돈;monkey=원숭이;month=달;moon=달;morning=아침;mother=어머니;mountain=산;mouse=쥐;mouth=입;move=움직이다;movie=영화;much=많은;music=음악;must=~해야 한다;name=이름;nation=국가;nature=자연;near=가까운;neck=목;need=필요하다;never=결코 ~않다;new=새로운;news=소식;newspaper=신문;next=다음의;nice=좋은;night=밤;nine=아홉;no=아니요^nope,nay;north=북쪽;nose=코;not=~않다;note=메모;notebook=공책;nothing=아무것도;now=지금;number=숫자;nurse=간호사;of=~의;off=떨어져;office=사무실;often=자주;oil=기름;okay=좋아^okey,OK;old=늙은;on=~위에;one=하나;only=오직;open=열다;or=또는;orange=오렌지;out=밖으로;over=~위로;page=쪽;paint=페인트;pants=바지;paper=종이;parent=부모;park=공원;part=부분;partner=짝;party=파티;pass=지나가다;pay=지불하다;pen=펜;pencil=연필;people=사람들;piano=피아노;pick=고르다;picture=그림;pig=돼지;pilot=조종사;pink=분홍색;pizza=피자;place=장소;plan=계획;plastic=플라스틱;play=놀다;please=제발;point=가리키다;police=경찰;poor=가난한;potato=감자;power=힘;present=선물;pretty=예쁜;prince=왕자;print=인쇄하다;problem=문제;program=프로그램^programme;project=과제;puppy=강아지;push=밀다;put=놓다;queen=여왕;question=질문;quick=빠른;quiet=조용한;quiz=퀴즈;rabbit=토끼;race=경주;radio=라디오;rain=비;read=읽다;ready=준비된;recreation=오락;red=빨간색;remember=기억하다;restaurant=식당;restroom=화장실;return=돌아오다;ribbon=리본;rich=부유한;right=오른쪽;ring=반지;river=강;road=길;robot=로봇;rock=바위;room=방;rose=장미;run=달리다;sad=슬픈;safe=안전한;salad=샐러드;sale=판매;salt=소금;same=같은;sand=모래;sandwich=샌드위치;save=구하다;say=말하다;school=학교;science=과학;scissors=가위;score=점수;sea=바다;season=계절;second=둘째;see=보다;sell=팔다;send=보내다;service=서비스;set=놓다;seven=일곱;she=그녀;ship=배;shirt=셔츠;shoe=신발;shop=가게;short=짧은;should=~해야 한다;show=보여 주다;shy=수줍은;sick=아픈;side=옆;sing=노래하다;sister=자매;sit=앉다;six=여섯;size=크기;skate=스케이트 타다;ski=스키;skin=피부;skirt=치마;sky=하늘;sleep=자다;slow=느린;small=작은;smell=냄새;smile=미소 짓다;snow=눈;so=그래서;soccer=축구;sock=양말;soft=부드러운;software=소프트웨어;some=약간의;son=아들;song=노래;sorry=미안한;sound=소리;soup=수프;south=남쪽;space=우주;spaghetti=스파게티;speak=말하다;speed=속도;spoon=숟가락;sport=운동;spring=봄;staff=직원;stand=서다;star=별;start=시작하다;stay=머무르다;steak=스테이크;stone=돌;stop=멈추다;store=가게;story=이야기;street=거리;strong=강한;study=공부하다;style=스타일;subway=지하철;sugar=설탕;summer=여름;sun=태양;sure=확실한;swim=수영하다;table=탁자;tail=꼬리;take=가져가다;talk=이야기하다;tall=키가 큰;tape=테이프;taste=맛;taxi=택시;teach=가르치다;team=팀;phone=전화^telephone;television=텔레비전;tell=말하다;ten=열;tennis=테니스;tent=텐트;test=시험;textbook=교과서;than=~보다;thank=감사하다;that=저것;the=그;there=거기;they=그들;thing=물건;think=생각하다;third=셋째;thirst=갈증;thirteen=열셋;thirty=서른;this=이것;three=셋;ticket=표;tiger=호랑이;time=시간;tire=지치게 하다;to=~에게;today=오늘;together=함께;tomato=토마토;tomorrow=내일;tonight=오늘 밤;too=너무;tooth=이;top=꼭대기;touch=만지다;town=마을;toy=장난감;track=길;train=기차;travel=여행하다;tree=나무;trip=여행;truck=트럭;true=사실인;try=시도하다;turn=돌다;twelve=열둘;twenty=스물;twenty-first=스물한 번째;twenty-second=스물두 번째;twenty-third=스물세 번째;twice=두 번;two=둘;type=유형;ugly=못생긴;umbrella=우산;uncle=삼촌;under=~아래에;understand=이해하다;up=위로;use=사용하다;vegetable=채소;very=매우;video=영상;violin=바이올린;visit=방문하다;voice=목소리;wait=기다리다;wake=깨다;walk=걷다;wall=벽;want=원하다;war=전쟁;warm=따뜻한;wash=씻다;watch=지켜보다;water=물;watermelon=수박;way=길;we=우리;wear=입다;weather=날씨;website=웹사이트;wedding=결혼식;week=주;weekend=주말;weight=무게;welcome=환영하다;well=잘;west=서쪽;wet=젖은;what=무엇;when=언제;where=어디;white=흰색;who=누구;why=왜;wife=아내;will=~할 것이다;win=이기다;wind=바람;window=창문;wine=포도주;winter=겨울;wish=바라다;with=~와 함께;woman=여자;wood=나무;word=단어;work=일하다;world=세계;worry=걱정하다;write=쓰다;wrong=틀린;year=해;yellow=노란색;yes=네^yeah,yep;yesterday=어제;you=너;young=어린;zoo=동물원',
+  2: 'able=할 수 있는;absolute=완전한;accent=억양;accept=받아들이다;access=접근;accident=사고;account=계좌;accuse=비난하다;achieve=달성하다;adapt=적응하다;admire=감탄하다;admit=인정하다;adopt=입양하다;advance=전진하다;advantage=장점;adventure=모험;advertise=광고하다^advertize;advice=조언;advise=충고하다;affair=일;affect=영향을 주다;afford=~할 여유가 있다;agent=요원;aid=도움;aim=목표;airline=항공사;airport=공항;alarm=경보;alcohol=술;alive=살아 있는;allow=허락하다;aloud=소리 내어;alter=바꾸다;although=비록 ~이지만;altogether=전부 합쳐;amaze=놀라게 하다;ambulance=구급차;among=~사이에;amount=양;amuse=즐겁게 하다;analysis=분석;angel=천사;anger=분노;announce=발표하다;annoy=짜증나게 하다;annual=매년의;ant=개미;anxious=불안한;apart=떨어져;appeal=호소하다;appear=나타나다;apply=신청하다;appoint=임명하다;appreciate=고마워하다;approach=다가가다;appropriate=적절한;argue=논쟁하다;army=군대;arrange=정리하다;arrest=체포하다;article=기사;aside=옆으로;asleep=잠든;assess=평가하다;assign=맡기다;assist=돕다;associate=연관시키다;assume=가정하다;atmosphere=분위기;attach=붙이다;attack=공격하다;attempt=시도하다;attend=참석하다;attention=주의;attitude=태도;attract=끌어당기다;audience=관객;automatic=자동의;average=평균;avoid=피하다;awake=깨어 있는;award=상;aware=알고 있는;awkward=어색한;background=배경;bacon=베이컨;balance=균형;balloon=풍선;band=밴드;bang=쾅 치다;bar=막대;bare=벌거벗은;bark=짖다;basis=근거;battery=건전지;battle=전투;bay=만;bean=콩;beat=이기다;beer=맥주;beg=구걸하다;belief=믿음;belong=속하다;bench=벤치;bend=구부리다;beneath=~아래에;benefit=이익;bet=내기하다;beyond=~너머;billion=10억;bin=쓰레기통;bind=묶다;bit=조금;bite=물다;bitter=쓴;blame=탓하다;blank=빈칸;blanket=담요;bless=축복하다;blind=눈먼;block=블록;blonde=금발의;bloom=꽃이 피다;blow=불다;boil=끓이다;bomb=폭탄;bond=유대;boom=호황;boot=장화;bore=지루하게 하다;boss=상사;bother=괴롭히다;bounce=튀다;bow=절하다;bowl=그릇;brain=뇌;brake=브레이크;branch=나뭇가지;brand=상표;breast=가슴;breath=숨;breathe=숨 쉬다;brick=벽돌;brief=짧은;brilliant=훌륭한;broad=넓은;bubble=거품;budget=예산;bug=벌레;bump=부딪치다;bunch=다발;burst=터지다;bury=묻다;bush=덤불;cable=전선;cage=우리;calculate=계산하다;calendar=달력;calm=침착한;capable=능력 있는;cape=망토;capital=수도;captain=선장;career=직업;carpet=카펫;cart=수레;cast=던지다;castle=성;catalog=목록^catalogue;category=범주;cause=원인;ceiling=천장;cell=세포;century=세기;chain=사슬;chairman=의장;challenge=도전;champion=챔피언;channel=채널;character=성격;characteristic=특징;charge=요금;charm=매력;chart=도표;chase=쫓다;chat=수다 떨다;cheek=볼;cheer=응원하다;chest=가슴;chew=씹다;chief=우두머리;chip=조각;choice=선택;chop=썰다;cinema=영화관;circumstance=상황;citizen=시민;civil=시민의;claim=주장하다;clerk=직원;click=클릭하다;client=고객;cliff=절벽;climate=기후;clip=클립;clue=단서;coach=코치;coal=석탄;coast=해안;code=암호;coin=동전;combine=결합하다;comedy=희극;comfort=편안함;command=명령하다;comment=논평;commerce=상업;committee=위원회;common=흔한;communicate=의사소통하다;community=지역 사회;compare=비교하다;complain=불평하다;complete=완성하다;complex=복잡한;complicate=복잡하게 만들다;concentrate=집중하다;concept=개념;concern=걱정;concert=콘서트;confirm=확인하다;conflict=갈등;confuse=혼란스럽게 하다;connect=연결하다;conscious=의식하는;consider=고려하다;constant=변함없는;consume=소비하다;contact=연락;contain=포함하다;content=내용;contest=대회;context=문맥;continue=계속하다;contract=계약;contribute=기여하다;converse=대화하다;convince=납득시키다;cop=경찰;cope=대처하다;copy=복사하다;correct=맞는;cottage=오두막;cotton=면;cough=기침;council=의회;count=세다;countryside=시골;county=군;crack=금;crash=충돌하다;crawl=기다;create=만들다;credit=신용;crime=범죄;crisis=위기;crisp=바삭한;crowd=군중;crown=왕관;cruel=잔인한;cure=치료하다;curious=호기심 많은;curl=곱슬곱슬하다;current=현재의;cute=귀여운;cycle=주기;damage=손상;dare=감히 ~하다;darling=사랑하는 사람;dawn=새벽;deal=거래하다;debate=토론;debt=빚;deck=갑판;decorate=장식하다;defense=방어^defence;define=정의하다;definite=확실한;degree=정도;delay=연기하다;delight=기쁨;deliver=배달하다;demand=요구하다;demonstrate=보여주다;dentist=치과의사;deny=부인하다;depend=의존하다;depress=우울하게 하다;describe=설명하다;desert=사막;deserve=~할 자격이 있다;desire=욕망;desperate=절박한;despite=~에도 불구하고;destroy=파괴하다;detail=세부 사항;detect=발견하다;determine=결정하다;develop=발전하다;diary=일기;dictionary=사전;diet=식단;dig=파다;direct=직접적인;dirt=먼지;disappoint=실망시키다;disc=원반;discipline=규율;disgust=혐오감;dish=접시;display=전시하다;distance=거리;district=지구;disturb=방해하다;dive=다이빙하다;divide=나누다;divorce=이혼;document=서류;dolphin=돌고래;domestic=가정의;donate=기부하다;doubt=의심;dozen=12개;drag=끌다;drama=연극;drug=약;due=~로 인한;dump=버리다;dust=먼지;duty=의무;each=각각의;earn=벌다;ease=편안함;economy=경제;edge=가장자리;edit=편집하다;educate=교육하다;effect=효과;effort=노력;either=둘 중 하나;elect=선출하다;electric=전기의;element=요소;else=그 밖의;embarrass=당황하게 하다;emotion=감정;emphasize=강조하다;empire=제국;employ=고용하다;empty=빈;enemy=적;engage=약속하다;engine=엔진;engineer=기술자;enormous=거대한;entertain=즐겁게 하다;entire=전체의;envelope=봉투;equal=같은;escape=탈출하다;especial=특별한;essay=수필;establish=설립하다;estimate=추정하다;even=심지어;event=사건;ever=언제나;evidence=증거;evil=악한;exact=정확한;examine=검사하다;except=~을 제외하고;exchange=교환하다;excite=흥분시키다;excuse=변명;exhaust=지치게 하다;exist=존재하다;exit=출구;expand=확장하다;expect=기대하다;expense=비용;experience=경험;experiment=실험;expert=전문가;explain=설명하다;expose=드러내다;express=표현하다;extend=늘리다;extra=추가의;extreme=극단적인;factor=요인;factory=공장;faint=희미한;fair=공정한;faith=믿음;familiar=익숙한;fancy=화려한;fantastic=환상적인;fascinate=매혹하다;fashion=유행;fault=잘못;favor=호의^favour;fear=두려움;feature=특징;fee=요금;feed=먹이다;fellow=동료;female=여성의;fence=울타리;fever=열;few=거의 없는;figure=숫자;final=마지막의;finance=재정;firm=단단한;fit=맞다;flag=깃발;flame=불꽃;flash=번쩍임;flat=평평한;flight=비행;float=뜨다;flood=홍수;flow=흐르다;fog=안개;fold=접다;folk=사람들;follow=따르다;force=힘;foreign=외국의;forever=영원히;forgive=용서하다;forth=앞으로;fortunate=운이 좋은;fortune=행운;forward=앞으로;found=세우다;frame=틀;frankly=솔직히;freeze=얼다;fright=공포;frog=개구리;frustrate=좌절시키다;fry=튀기다;function=기능;fund=기금;fur=털;furniture=가구;gain=얻다;garage=차고;gate=문;gather=모으다;gear=장비;general=일반적인;gentle=부드러운;gesture=몸짓;ghost=유령;giant=거인;gift=선물;giraffe=기린;glance=흘끗 보다;glory=영광;glove=장갑;glue=풀;golf=골프;gorgeous=아주 멋진;govern=다스리다;grab=움켜잡다;grace=우아함;grade=학년;grand=웅장한;grant=주다;graph=그래프;greet=인사하다;grocery=식료품;guarantee=보장하다;guard=지키다;guest=손님;guide=안내하다;guilt=죄책감;gun=총;half=절반;hall=강당;handle=다루다;handsome=잘생긴;happen=일어나다;harm=해;health=건강;hear=듣다;heaven=천국;height=높이;helicopter=헬리콥터;hell=지옥;hesitate=망설이다;hide=숨다;highway=고속도로;hint=힌트;hire=고용하다;hole=구멍;honey=꿀;honor=명예^honour;hotel=호텔;hug=껴안다;huge=거대한;humor=유머^humour;hunger=배고픔;hurt=다치게 하다;identity=정체성;ignore=무시하다;ill=아픈;illustrate=설명하다;imagine=상상하다;immediate=즉각적인;impress=감동시키다;improve=향상시키다;include=포함하다;income=수입;increase=늘다;indeed=정말로;indicate=가리키다;individual=개인;industry=산업;influence=영향;inform=알리다;injure=다치게 하다;innocent=결백한;insist=주장하다;inspect=검사하다;instance=사례;instant=즉각적인;instead=대신에;instruct=가르치다;instrument=악기;insure=보험에 들다;intend=의도하다;intense=강렬한;intent=의도;interest=흥미;internal=내부의;interrupt=방해하다;invent=발명하다;invest=투자하다;investigate=조사하다;involve=포함하다;iron=철;island=섬;item=물품;jaw=턱;jeans=청바지;joke=농담;journey=여행;joy=기쁨;judge=판사;junior=후배;justice=정의;knee=무릎;knock=두드리다;knowledge=지식;label=라벨;labor=노동^labour;laboratory=실험실^lab;lack=부족;lamb=새끼 양;lamp=램프;lane=좁은 길;language=언어;laugh=웃다;law=법;lawn=잔디밭;lawyer=변호사;lay=놓다;lead=이끌다;leaf=나뭇잎;league=리그;lean=기대다;leap=뛰어오르다;leave=떠나다;legal=합법적인;lemon=레몬;lend=빌려주다;let=~하게 하다;level=수준;license=면허^licence;lid=뚜껑;lift=들어올리다;limit=제한;link=연결하다;list=목록;living room=거실^livingroom;load=짐;loan=대출;local=지역의;locate=위치를 찾다;lock=잠그다;log=통나무;loose=느슨한;lose=잃다;loss=손실;lot=많음;loud=시끄러운;machine=기계;magazine=잡지;magic=마법;main=주요한;maintain=유지하다;major=주요한;male=남성의;manage=관리하다;manner=방식;manufacture=제조하다;mark=표시;marvel=경이로움;mask=가면;mass=덩어리;master=주인;match=경기;mate=친구;matter=문제;maximum=최대;maybe=아마도;meal=식사;mean=의미하다;measure=재다;medical=의학의;medicine=약;melon=멜론;melt=녹다;mental=정신의;mention=언급하다;menu=메뉴;mess=엉망;message=메시지;metal=금속;method=방법;microwave=전자레인지;military=군대의;mill=방앗간;minor=작은;minute=분;mirror=거울;mission=임무;mix=섞다;modern=현대의;moment=순간;monitor=화면;mood=기분;moral=도덕적인;moreover=게다가;motion=움직임;motor=모터;mount=오르다;mud=진흙;muscle=근육;museum=박물관;mushroom=버섯;mystery=미스터리;nail=손톱;narrow=좁은;native=원주민의;navy=해군;neat=깔끔한;necessary=필요한;neighbor=이웃^neighbour;neither=어느 쪽도 ~않다;nerve=신경;nest=둥지;net=그물;noise=소음;none=아무도 ~않다;noon=정오;nor=~도 아니다;notice=알아차리다;nowadays=요즘;nowhere=아무데도;nut=견과;oak=참나무;object=물건;observe=관찰하다;obvious=분명한;occasion=때;occur=일어나다;ocean=바다;odd=이상한;offer=제안하다;officer=장교;once=한 번;opera=오페라;operate=작동하다;opinion=의견;oppose=반대하다;order=주문하다;ordinary=평범한;other=다른;otherwise=그렇지 않으면;ought=~해야 한다;oven=오븐;overall=전반적인;own=자신의;pack=짐을 싸다;pain=고통;pair=한 쌍;palace=궁전;pan=팬;panic=공황;parade=퍼레이드;paragraph=단락;pardon=용서;particular=특정한;past=과거;path=길;patient=환자;pattern=무늬;pause=잠시 멈추다;peace=평화;pear=배;pepper=후추;per=~마다;perfect=완벽한;perform=공연하다;perhaps=아마도;period=기간;person=사람;pet=애완동물;photo=사진^photograph;physical=신체의;picnic=소풍;pie=파이;piece=조각;pile=더미;pin=핀;pine=소나무;pipe=관;pitch=던지다;pity=동정;plain=평범한;plane=비행기;planet=행성;plant=식물;plate=접시;plenty=많음;plus=~에 더하여;pocket=주머니;poem=시;poet=시인;poison=독;pole=막대기;policy=정책;polite=공손한;politics=정치;pollute=오염시키다;pool=수영장;pop=펑 터지다;popular=인기 있는;pork=돼지고기;port=항구;possess=소유하다;possible=가능한;post=우편;pot=냄비;potential=잠재력;pour=붓다;powder=가루;practical=실용적인;practice=연습하다^practise;pray=기도하다;prefer=더 좋아하다;pregnant=임신한;prepare=준비하다;presence=존재;press=누르다;pretend=~인 척하다;prevent=막다;previous=이전의;price=가격;pride=자부심;prime=주요한;principle=원칙;prison=교도소;privacy=사생활;private=사적인;prize=상;probable=있음직한;proceed=나아가다;process=과정;produce=생산하다;profession=직업;profit=이익;progress=진전;promise=약속;promote=촉진하다;pronounce=발음하다;proper=적절한;property=재산;propose=제안하다;protect=보호하다;protest=항의하다;proud=자랑스러운;prove=증명하다;provide=제공하다;pub=술집;public=공공의;pull=당기다;pump=펌프;punch=주먹으로 치다;punish=벌주다;purchase=구매하다;pure=순수한;purple=보라색;purpose=목적;puzzle=퍼즐;quality=질;quarter=4분의 1;quit=그만두다;quite=꽤;quote=인용하다;rail=철도;rainbow=무지개;raise=올리다;range=범위;rapid=빠른;rare=드문;rat=쥐;rate=비율;rather=오히려;reach=도달하다;react=반응하다;real=진짜의;reason=이유;receive=받다;recent=최근의;recipe=조리법;recognize=알아보다;recommend=추천하다;record=기록하다;recover=회복하다;reduce=줄이다;refer=언급하다;reflect=반사하다;refuse=거절하다;regard=~로 여기다;region=지역;register=등록하다;regular=규칙적인;relate=관련시키다;relax=쉬다;release=풀어주다;relief=안도;rely=의지하다;remain=남다;remark=발언;remind=상기시키다;remove=제거하다;rent=빌리다;repair=수리하다;repeat=반복하다;replace=바꾸다;reply=답장하다;report=보고하다;represent=대표하다;request=요청하다;require=필요로 하다;research=연구;reserve=예약하다;resist=저항하다;resource=자원;respect=존경하다;respond=응답하다;responsible=책임 있는;rest=휴식;result=결과;retire=은퇴하다;rice=쌀;ride=타다;rise=오르다;risk=위험;rob=훔치다;rocket=로켓;role=역할;roll=구르다;roof=지붕;root=뿌리;rope=밧줄;rough=거친;round=둥근;route=경로;row=줄;royal=왕실의;rub=문지르다;rude=무례한;ruin=망치다;rule=규칙;rush=서두르다;sail=항해하다;salary=월급;sample=견본;satisfy=만족시키다;sauce=소스;scale=규모;scare=겁주다;scarf=스카프;scene=장면;schedule=일정;scratch=긁다;scream=비명을 지르다;screen=화면;seal=물개;search=찾다;seat=좌석;secret=비밀;secretary=비서;section=구역;secure=안전한;seed=씨앗;seek=찾다;seem=~처럼 보이다;select=고르다;self=자신;senior=선배;sense=감각;sentence=문장;separate=분리하다;series=연속;serious=심각한;serve=제공하다;session=회기;settle=정착하다;several=몇몇의;sew=바느질하다;shade=그늘;shadow=그림자;shake=흔들다;shall=~할 것이다;shame=부끄러움;shape=모양;share=나누다;sharp=날카로운;shave=면도하다;sheep=양;sheet=시트;shelf=선반;shell=조개껍데기;shelter=피난처;shift=바꾸다;shine=빛나다;shock=충격;shoot=쏘다;shore=해안;shoulder=어깨;shout=소리치다;shower=샤워;shut=닫다;sight=시력;sign=표지판;silly=어리석은;silver=은;similar=비슷한;simple=간단한;since=~이래로;single=하나의;sink=가라앉다;site=장소;situate=위치시키다;skill=기술;slave=노예;slide=미끄러지다;slight=약간의;slip=미끄러지다;smart=똑똑한;smash=부수다;smoke=연기;smooth=매끄러운;snack=간식;snake=뱀;snap=딱 소리 내다;social=사회의;society=사회;soil=흙;soldier=군인;solid=단단한;solve=풀다;somewhat=어느 정도;soon=곧;sore=아픈;sort=종류;soul=영혼;sour=신;source=출처;spare=여분의;species=종;specific=구체적인;speech=연설;spell=철자를 쓰다;spend=쓰다;spin=돌리다;spirit=정신;spoil=망치다;sponsor=후원자;spot=점;spray=뿌리다;spread=펴다;spy=스파이;square=정사각형;stable=안정된;stage=무대;stairs=계단;stamp=우표;standard=기준;stare=응시하다;state=상태;station=역;steady=꾸준한;steal=훔치다;steam=증기;steel=강철;step=걸음;stick=막대기;still=아직도;stir=젓다;stock=재고;stomach=배;storm=폭풍;straight=곧은;strange=이상한;strategy=전략;strawberry=딸기;stream=시내;stress=스트레스;stretch=늘이다;strike=치다;string=끈;structure=구조;struggle=애쓰다;studio=작업실;stuff=물건;subject=과목;succeed=성공하다;success=성공;such=그러한;sudden=갑작스러운;suffer=고통받다;suggest=제안하다;suit=정장;sum=합계;super=최고의;supper=저녁 식사;supply=공급하다;support=지지하다;suppose=가정하다;surface=표면;surprise=놀라게 하다;surround=둘러싸다;survey=조사;survive=살아남다;suspect=의심하다;swallow=삼키다;sweater=스웨터;sweep=쓸다;sweet=달콤한;swing=흔들다;switch=스위치;system=체계;tale=이야기;tank=탱크;tap=두드리다;target=목표;tax=세금;tea=차;tear=찢다;technique=기술^technic;technology=과학 기술;teenage=10대의;temperature=온도;tend=~하는 경향이 있다;tense=긴장한;term=용어;terrible=끔찍한;text=글;theater=극장^theatre;then=그때;theory=이론;therefore=그러므로;thick=두꺼운;thief=도둑;thin=얇은;though=비록 ~이지만;thousand=천;threat=위협;throat=목구멍;through=~을 통해;throw=던지다;thus=따라서;tide=조수;tie=묶다;tight=꽉 끼는;till=~까지;tin=주석;tiny=아주 작은;tip=끝;title=제목;toast=토스트;toe=발가락;toilet=화장실;tone=어조;tongue=혀;tool=도구;topic=주제;total=전체의;tough=질긴;tour=여행;toward=~쪽으로^towards;towel=수건;tower=탑;trace=흔적;trade=무역;tradition=전통;traffic=교통;transfer=옮기다;transport=수송하다;trap=덫;tray=쟁반;treat=대하다;triangle=삼각형;trick=속임수;trouble=문제;trunk=줄기;trust=믿다;truth=진실;tune=곡조;twin=쌍둥이;twist=비틀다;uniform=교복;unit=단위;unite=통합하다;university=대학교;unless=~하지 않으면;until=~까지;upon=~위에;upper=위쪽의;upset=속상한;valley=계곡;value=가치;van=승합차;various=다양한;vary=다르다;vehicle=탈것;version=판;victim=희생자;view=경치;villa=별장;village=마을;violent=폭력적인;vision=시력;volume=음량;volunteer=자원봉사자;vote=투표하다;wage=임금;warn=경고하다;waste=낭비하다;wave=파도;weak=약한;weapon=무기;weigh=무게가 나가다;whale=고래;wheel=바퀴;whether=~인지 아닌지;which=어느;while=~하는 동안;whisper=속삭이다;whistle=휘파람;whole=전체의;wide=넓은;wild=야생의;wing=날개;wipe=닦다;wire=철사;wise=현명한;within=~이내에;without=~없이;wonder=궁금해하다;wool=양털;worth=가치 있는;would=~할 것이다;wound=상처;wrap=싸다;yell=고함치다;yet=아직;zebra=얼룩말;zero=영',
+  3: 'abandon=버리다;aboard=탑승한;abound=풍부하다;abroad=해외에;absent=결석한;absorb=흡수하다;abstract=추상적인;absurd=터무니없는;abuse=학대하다;academy=학원;accelerate=가속하다;accommodate=수용하다;accompany=동반하다;accomplish=이루다;accord=일치;accumulate=쌓다;accurate=정확한;ache=아픔;acid=산;acknowledge=인정하다;acquire=얻다;acquisition=습득;addict=중독자;adequate=충분한;adjust=조절하다;administer=관리하다;adolescent=청소년;adverse=불리한;advocate=옹호하다;aesthetic=미적인;agency=대리점;agenda=안건;aggress=공격하다;agriculture=농업;alert=경계하는;alien=외계인;alike=비슷한;allocate=할당하다;ally=동맹국;alongside=~옆에;alternate=번갈아 하다;ambassador=대사;ambition=야망;analyze=분석하다^analyse;anchor=닻;ancient=고대의;angle=각도;anniversary=기념일;anticipate=예상하다;anxiety=불안;apology=사과;apparent=분명한;approve=승인하다;approximate=대략적인;architect=건축가;arise=생기다;arrow=화살;artifice=책략;aspect=측면;aspire=열망하다;assemble=조립하다;assert=주장하다;asset=자산;assure=보장하다;astonish=깜짝 놀라게 하다;athlete=운동선수;atom=원자;attribute=속성;auction=경매;authentic=진짜의;author=작가;avail=도움이 되다;await=기다리다;awe=경외감;ban=금지하다;bankrupt=파산한;bargain=싸게 산 물건;barrier=장벽;beam=광선;beard=턱수염;beast=짐승;behalf=이익;behave=행동하다;betray=배신하다;bias=편견;biography=전기;biology=생물학;blast=폭발;blend=섞다;blink=깜박이다;blossom=꽃;bold=대담한;boost=북돋우다;border=국경;boundary=경계;breed=기르다;breeze=산들바람;broadcast=방송하다;brute=짐승 같은 사람;bulk=대부분;bull=황소;bully=괴롭히다;bundle=묶음;burden=짐;butcher=정육점 주인;buzz=윙윙거리다;cancel=취소하다;cancer=암;candidate=후보자;canvas=캔버스;capture=붙잡다;carve=새기다;cater=음식을 제공하다;cattle=소 떼;caution=조심;cave=동굴;cease=멈추다;celebrate=축하하다;celebrity=유명 인사;censor=검열하다;certificate=증명서;chamber=방;chaos=혼란;charity=자선;chef=요리사;chemical=화학의;chill=냉기;chin=턱;choir=합창단;chorus=합창;chronic=만성의;circulate=순환하다;cite=인용하다;clap=박수치다;clash=충돌;clause=조항;clay=점토;cling=달라붙다;clinic=진료소;cluster=무리;coincide=동시에 일어나다;collaborate=협력하다;collapse=무너지다;collar=옷깃;colleague=동료;colony=식민지;column=기둥;combat=전투;commit=저지르다;commodity=상품;communist=공산주의자;companion=동료;compatible=호환되는;compel=강요하다;compensate=보상하다;compete=경쟁하다;compile=편집하다;complement=보완하다;component=구성 요소;compose=작곡하다;compound=혼합물;comprehend=이해하다;comprise=~로 구성되다;compromise=타협;conceal=숨기다;conceive=상상하다;conclude=결론짓다;concrete=콘크리트;condemn=비난하다;conduct=행동하다;confer=상의하다;confess=고백하다;confide=털어놓다;confine=가두다;conform=따르다;confront=맞서다;congress=의회;conscience=양심;consent=동의;conserve=보존하다;consist=구성되다;constitute=구성하다;constrain=억제하다;construct=건설하다;consult=상담하다;contemporary=현대의;contend=다투다;continent=대륙;contradict=모순되다;contrary=반대의;contrast=대조;controversy=논란;convene=소집하다;convert=전환하다;convey=전달하다;convict=유죄를 선고하다;cooperate=협력하다;coordinate=조정하다;copyright=저작권;cord=끈;core=핵심;corn=옥수수;corporate=기업의;correspond=일치하다;corridor=복도;corrupt=부패한;costume=의상;counsel=상담;counterpart=상대;coupon=쿠폰;courage=용기;craft=공예;craze=열풍;credible=믿을 만한;creep=살금살금 기다;crew=승무원;criterion=기준;critic=비평가;crop=농작물;crucial=중대한;cruise=유람선 여행;crush=으깨다;crystal=수정;cultivate=재배하다;currency=통화;curriculum=교육과정;curry=카레;curse=저주;curve=곡선;custody=보호;custom=관습;cynical=냉소적인;dairy=유제품;damp=축축한;dash=돌진하다;database=데이터베이스;datum=자료;decade=10년;decay=썩다;decent=괜찮은;declare=선언하다;decline=감소하다;decrease=줄다;dedicate=바치다;defeat=패배시키다;defend=방어하다;deficiency=부족;deficit=적자;delegate=대표;delete=삭제하다;deliberate=고의적인;delicate=섬세한;democracy=민주주의;democrat=민주주의자;demon=악마;dense=빽빽한;depart=출발하다;depict=묘사하다;deposit=예금;deprive=빼앗다;derive=끌어내다;descend=내려가다;designate=지정하다;despair=절망;destine=운명 짓다;destiny=운명;destruct=파괴하다;detach=떼어내다;device=장치;devil=악마;devise=고안하다;devote=바치다;diabetes=당뇨병;dictate=받아쓰게 하다;differ=다르다;dignity=품위;dimension=차원;diminish=줄이다;dine=식사하다;dip=살짝 담그다;diplomat=외교관;disaster=재난;discourse=담화;discriminate=차별하다;dismiss=해고하다;dispute=논쟁;disrupt=방해하다;distinct=뚜렷한;distinguish=구별하다;distort=왜곡하다;distract=산만하게 하다;distribute=나눠주다;diverse=다양한;divine=신성한;domain=영역;dominate=지배하다;dose=복용량;dot=점;draft=초안;drain=배수구;dread=두려워하다;drill=드릴;drown=물에 빠지다;dual=이중의;dull=무딘;dwell=살다;dynamic=역동적인;eager=열망하는;efficient=효율적인;elaborate=정교한;electronic=전자의;elegant=우아한;elevate=들어 올리다;eliminate=제거하다;elite=엘리트;embassy=대사관;embrace=껴안다;emerge=나타나다;emergency=비상사태;emit=내뿜다;emphasis=강조;encounter=마주치다;endure=견디다;enhance=높이다;enterprise=기업;enthusiastic=열정적인;entry=입장;environ=둘러싸다;envy=부러움;equip=갖추다;era=시대;erase=지우다;erect=세우다;err=실수하다;essence=본질;estate=재산;ethic=윤리;ethnic=민족의;evacuate=대피시키다;evaluate=평가하다;evitable=피할 수 있는;evolution=진화;evolve=진화하다;exaggerate=과장하다;exceed=넘다;excel=뛰어나다;excess=초과;exclude=제외하다;executive=임원;exhibit=전시하다;exotic=이국적인;expertise=전문 지식;explicit=명백한;explode=폭발하다;explore=탐험하다;export=수출하다;extent=정도;external=외부의;extinct=멸종된;extract=추출하다;extraordinary=비범한;eyebrow=눈썹;fabric=천;facilitate=쉽게 하다;facility=시설;faculty=능력;fade=바래다;false=거짓의;fame=명성;fare=요금;fasten=매다;fate=운명;federal=연방의;ferry=연락선;fertile=비옥한;fiber=섬유^fibre;fiction=소설;fierce=사나운;filter=거르다;finite=한정된;flavor=맛^flavour;flaw=결함;flee=도망치다;flesh=살;flexible=유연한;flip=뒤집다;flock=떼;flourish=번창하다;flush=붉어지다;fond=좋아하는;forbid=금지하다;forecast=예보;forehead=이마;format=형식;former=이전의;formula=공식;foster=기르다;fountain=분수;fraction=분수;framework=뼈대;frequent=잦은;frost=서리;frown=찌푸리다;fuel=연료;fulfill=이루다^fulfil;fundamental=근본적인;funeral=장례식;furnish=가구를 갖추다;furthermore=게다가;fury=분노;fuse=퓨즈;gallery=미술관;gamble=도박하다;gang=패거리;gap=틈;gasoline=휘발유^petrol;gaze=응시하다;gender=성별;gene=유전자;generate=만들어 내다;generous=너그러운;genius=천재;genuine=진짜의;geography=지리학;geology=지질학;glare=노려보다;globe=지구본;glow=빛나다;goat=염소;graduate=졸업하다;grain=곡식;grasp=꽉 잡다;grateful=고마워하는;grave=무덤;greed=욕심;grief=슬픔;grip=꽉 쥐다;gross=총;guardian=보호자;guideline=지침;gulf=걸프;gym=체육관^gymnasium;habitat=서식지;halt=멈추다;hammer=망치;handicap=장애;harbor=항구^harbour;harmony=조화;harsh=가혹한;harvest=수확;haunt=자주 나타나다;hazard=위험 요소;headquarters=본부;heal=치유하다;heel=뒤꿈치;heir=상속인;hence=따라서;heritage=유산;hierarchy=계급;highlight=강조하다;holy=신성한;hook=갈고리;horizon=수평선;horror=공포;host=주인;hostile=적대적인;household=가정;hut=오두막;hypothesis=가설;ideal=이상적인;identical=똑같은;ideology=이념;illude=속이다;imitate=흉내 내다;immense=엄청난;immigrate=이민 오다;immune=면역의;impact=영향;imperial=제국의;implement=실행하다;imply=암시하다;import=수입하다;impose=부과하다;incentive=장려책;incident=사건;incline=기울다;incorporate=통합하다;index=색인;induce=유도하다;infant=유아;infect=감염시키다;infer=추론하다;inflate=부풀리다;ingredient=재료;inhabit=거주하다;inherent=타고난;inhibit=억제하다;initial=처음의;inject=주사하다;inn=여관;innovate=혁신하다;input=입력;inquire=묻다^enquire;insect=곤충;insert=끼워 넣다;insight=통찰력;inspire=영감을 주다;install=설치하다;instinct=본능;institute=기관;insult=모욕하다;integrate=통합하다;intellect=지성;intelligent=똑똑한;interfere=간섭하다;interior=내부;intermediate=중간의;interpret=해석하다;interval=간격;intervene=개입하다;intimate=친밀한;intrigue=흥미를 끌다;invade=침략하다;irony=아이러니;irritate=짜증나게 하다;isolate=고립시키다;jail=감옥;jar=항아리;jog=조깅하다;joint=관절;journal=일기;jury=배심원단;keen=열망하는;kit=도구 세트;knight=기사;knot=매듭;ladder=사다리;landscape=풍경;lap=무릎;latter=후자의;launch=발사하다;laundry=빨래;leak=새다;lease=임대하다;leather=가죽;lecture=강의;legend=전설;legislate=법을 만들다;legitimate=정당한;leisure=여가;liberal=자유로운;liberty=자유;likewise=마찬가지로;linguistic=언어의;liquid=액체;literature=문학;logic=논리;lone=혼자인;loyal=충성스러운;lump=덩어리;luxury=사치;magnet=자석;magnificent=훌륭한;manifest=분명히 보여 주다;manipulate=조작하다;margin=여백;marine=바다의;mature=성숙한;mayor=시장;meanwhile=그동안에;mechanic=정비사;mechanism=장치;mediate=중재하다;medieval=중세의;medium=중간의;merchant=상인;mere=단지 ~일 뿐인;merge=합치다;merit=장점;metropolitan=대도시의;microphone=마이크;migrate=이동하다;mild=온화한;million=백만;mine=나의 것;mineral=광물;minimal=최소의;minimum=최소;ministry=부처;miracle=기적;missile=미사일;mobile=움직이는;mock=놀리다;mode=방식;modify=수정하다;moderate=적당한;modest=겸손한;moist=촉촉한;molecule=분자;monster=괴물;monument=기념비;mortal=죽을 운명의;motive=동기;multiple=여러 개의;mutual=서로의;myth=신화;naive=순진한;naked=벌거벗은;narrate=이야기하다;nasty=못된;needle=바늘;negate=부정하다;neglect=소홀히 하다;negotiate=협상하다;nephew=조카;network=연결망;neutral=중립의;nevertheless=그럼에도 불구하고;nightmare=악몽;noble=고귀한;nod=끄덕이다;nominate=지명하다;nonetheless=그럼에도;norm=표준;novel=소설;nuclear=핵의;numerous=수많은;obey=복종하다;oblige=의무를 지우다;obsess=사로잡다;obtain=얻다;occupy=차지하다;offend=기분 상하게 하다;opportune=시기적절한;opt=선택하다;optimist=낙관주의자;oral=구두의;orbit=궤도;orchestra=오케스트라;organ=장기;orient=방향을 맞추다;origin=기원;outcome=결과;outline=윤곽;output=산출량;outrage=분노;outstanding=뛰어난;overcome=극복하다;overhead=머리 위의;overlap=겹치다;overlook=간과하다;overnight=하룻밤 동안;overseas=해외의^oversea;overwhelm=압도하다;owe=빚지다;pace=속도;pad=패드;pale=창백한;palm=손바닥;panel=패널;parallel=평행한;parliament=국회;participate=참가하다;particle=입자;passage=통로;passenger=승객;passion=열정;passport=여권;pat=토닥이다;patch=헝겊;patent=특허;pave=포장하다;peak=정상;peasant=소작농;peel=껍질을 벗기다;peer=또래;penalty=벌칙;perceive=인지하다;permanent=영구적인;permit=허락하다;persist=계속하다;perspective=관점;persuade=설득하다;phase=단계;phenomenon=현상;philosophy=철학;phrase=구;physics=물리학;pill=알약;pinch=꼬집다;pioneer=개척자;platform=승강장;plot=줄거리;polish=닦다;poll=여론 조사;pond=연못;populate=거주하다;portion=부분;portrait=초상화;pose=자세를 취하다;posit=가정하다;praise=칭찬하다;preach=설교하다;precede=앞서다;precise=정확한;predator=포식자;predict=예측하다;prejudice=편견;premium=할증료;prescribe=처방하다;preserve=보존하다;preside=주재하다;presume=추정하다;prevail=우세하다;prey=먹이;priest=사제;primitive=원시적인;principal=교장;prior=이전의;privilege=특권;professor=교수;profile=옆모습;profound=깊은;prohibit=금지하다;prominent=두드러진;prompt=즉각적인;proof=증거;proportion=비율;prospect=전망;prosper=번영하다;protein=단백질;province=지방;provoke=화나게 하다;psychology=심리학;publish=출판하다;pupil=학생;pursue=추구하다;quantity=양;questionnaire=설문지;rage=분노;rally=집회;random=무작위의;rank=등급;rational=이성적인;raw=날것의;rear=뒤쪽;rebel=반역자;receipt=영수증;recruit=모집하다;refine=정제하다;reform=개혁;refrigerate=냉장하다;regret=후회하다;regulate=규제하다;reinforce=강화하다;reject=거부하다;relevant=관련 있는;relieve=덜어주다;religion=종교;reluctant=꺼리는;remedy=치료법;remote=외딴;republic=공화국;reputation=평판;rescue=구조하다;resemble=닮다;reside=거주하다;resign=사직하다;resolve=해결하다;resort=휴양지;restore=복원하다;restrain=억제하다;restrict=제한하다;resume=다시 시작하다;retail=소매;retain=유지하다;retreat=후퇴하다;reveal=드러내다;revenge=복수;reverse=거꾸로 하다;revise=수정하다;revive=되살리다;revolution=혁명;reward=보상;rhythm=리듬;rid=없애다;ridicule=비웃다;riot=폭동;rival=경쟁자;roar=으르렁거리다;roast=굽다;rod=막대;romantic=낭만적인;rot=썩다;routine=일상;rumor=소문^rumour;rural=시골의;sack=자루;sacred=신성한;sacrifice=희생;satellite=위성;scan=훑어보다;scandal=추문;scarce=부족한;scatter=흩뿌리다;scheme=계획;scholar=학자;scope=범위;scramble=뒤섞다;screw=나사;sculpt=조각하다;sector=부문;seize=붙잡다;sensible=분별 있는;sentiment=감정;sequence=순서;severe=심한;shallow=얕은;sigh=한숨 쉬다;silent=조용한;simulate=모의 실험하다;simultaneous=동시의;sin=죄;skip=건너뛰다;slice=조각;slim=날씬한;slope=비탈;sneak=살금살금 걷다;soak=흠뻑 적시다;soap=비누;sociology=사회학;sole=유일한;sophisticate=세련되게 하다;span=기간;spark=불꽃;spectacle=장관;spectrum=범위;sphere=구;spill=엎지르다;spit=뱉다;splash=튀기다;split=쪼개다;spouse=배우자;squeeze=짜다;stack=쌓다;stain=얼룩;starve=굶주리다;statistic=통계;statue=동상;status=지위;steep=가파른;stem=줄기;stiff=뻣뻣한;stimulate=자극하다;stitch=바늘땀;stove=난로;strain=부담;strict=엄격한;strip=길고 가는 조각;stripe=줄무늬;stroke=쓰다듬다;submarine=잠수함;submit=제출하다;subscribe=구독하다;substance=물질;substitute=대신하다;subtle=미묘한;suburb=교외;suck=빨다;suffice=충분하다;suite=스위트룸;summit=정상;superb=훌륭한;superior=우수한;supervise=감독하다;supplement=보충하다;surgery=수술;surrender=항복하다;suspend=중단하다;sustain=유지하다;swear=맹세하다;sweat=땀;swell=부풀다;swift=신속한;symbol=상징;sympathy=동정;symphony=교향곡;symptom=증상;tackle=씨름하다;tag=꼬리표;talent=재능;task=과제;tease=놀리다;telegraph=전보;temple=사원;temporary=일시적인;tempt=유혹하다;tenant=세입자;tender=부드러운;terminal=종점;terminate=끝내다;terrace=테라스;terrific=아주 좋은;territory=영토;terror=공포;theme=주제;therapy=치료;thorough=철저한;thread=실;thrill=전율;thumb=엄지손가락;tick=똑딱거리다;timber=목재;tissue=휴지;toss=던지다;toxic=독성의;tragic=비극적인;trail=오솔길;transact=거래하다;transform=변형시키다;transition=전환;translate=번역하다;transmit=전송하다;treasure=보물;treaty=조약;tremendous=엄청난;trend=유행;tribe=부족;trigger=방아쇠;trim=다듬다;triumph=승리;troop=군대;tube=관;tunnel=터널;turnover=매출액;ultimate=궁극적인;undergo=겪다;underlie=기초가 되다;undermine=약화시키다;undertake=떠맡다;unify=통일하다;unique=독특한;universe=우주;update=갱신하다;upwards=위쪽으로^upward;urban=도시의;urge=재촉하다;utilize=활용하다^utilise;utter=말하다;vacate=비우다;vaccine=백신;vacuum=진공;vague=모호한;valid=유효한;vanish=사라지다;vast=광대한;venture=모험;verb=동사;verse=시구;versus=~대;vertical=수직의;vessel=그릇;veterinarian=수의사;via=~을 거쳐;vice=악;victory=승리;vigor=활력;virtue=미덕;virus=바이러스;visible=보이는;visual=시각적인;vital=필수적인;vivid=생생한;vocabulary=어휘;vocation=직업;wander=돌아다니다;warehouse=창고;warrant=보증하다;wealth=부;weave=짜다;weed=잡초;weird=기이한;welfare=복지;wheat=밀;whereas=~에 반해서;whip=채찍;wicked=사악한;wit=재치;withdraw=물러나다;witness=목격자;worship=숭배하다;wreck=난파선;yield=산출하다;zone=지역'
+};
+const WB_NAME = { 1: '초등', 2: '중등', 3: '고등' };
+const AUTO_KEY = 'wordSurvivorAutoLv';
+let AUTO_LV = 1;
+try { const v = +localStorage.getItem(AUTO_KEY); if (v >= 1 && v <= 3) AUTO_LV = v; } catch (e) {}
+const WB_CACHE = {};
+let WB_LV = null;
+function wbLevelOf(en) {   // 교육부 목록에서의 등급(1 초등 / 2 중등 / 3 고등, 목록에 없으면 0)
+  if (!WB_LV) { WB_LV = {}; for (const l of [3, 2, 1]) for (const x of wbList(l)) { WB_LV[x.en.toLowerCase()] = l; for (const a of x.alts) WB_LV[a.toLowerCase()] = l; } }
+  return WB_LV[en.trim().toLowerCase()] || 0;
+}
+// 정리해도 되는 쉬운 단어: 초등 목록 단어이면서, 3번 이상 맞혔고, 늦게 맞힌 비율이 30% 이하(=정답률 70% 이상)
+function easyPrunable(w) {
+  const k = w.en.trim().toLowerCase().slice(0, 24), n = META.learned[k] || 0, late = META.late[k] || 0;
+  return wbLevelOf(w.en) === 1 && n >= 3 && late / n <= 0.3;
+}
+function wbList(lv) {
+  if (!WB_CACHE[lv]) WB_CACHE[lv] = WB[lv].split(';').map(x => { const i = x.indexOf('='), rest = x.slice(i + 1), j = rest.indexOf('^'); return { en: x.slice(0, i), ko: j < 0 ? rest : rest.slice(0, j), alts: j < 0 ? [] : rest.slice(j + 1).split(',') }; });
+  return WB_CACHE[lv];
+}
+function wbRemain(lv) {   // 단어장에 이미 있는 단어(다른 철자 포함)를 뺀 나머지
+  const have = new Set(WORDS.map(w => w.en.trim().toLowerCase()));
+  return wbList(lv).filter(x => !have.has(x.en.toLowerCase()) && !x.alts.some(a => have.has(a.toLowerCase())));
+}
 function showVocab(msg, warn) {
   const d = vocabDate || todayStr();
   vocabDate = d;
@@ -2172,6 +2302,10 @@ function showVocab(msg, warn) {
     '<div class="vadd"><input id="v-en" placeholder="영어 (예: cat)" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false" lang="en">' +
     '<input id="v-ko" placeholder="뜻 (예: 고양이)" maxlength="20" autocomplete="off" lang="ko">' +
     '<div class="btn sm" data-act="add">추가</div></div>' +
+    '<div class="vadd" style="flex-wrap:wrap"><span style="font-size:calc(1.5 * var(--u))">🏫 교육부 기본 어휘 자동 추가</span>' +
+      [1, 2, 3].map(l => '<div class="wchip' + (AUTO_LV === l ? ' sel' : '') + '" data-act="auto-lv" data-lv="' + l + '">' + WB_NAME[l] + '</div>').join('') +
+      '<div class="btn sm" data-act="auto-add">➕ 10단어 추가</div>' +
+      '<small style="opacity:.75;flex-basis:100%;text-align:center">' + WB_NAME[AUTO_LV] + ' 남은 단어 ' + wbRemain(AUTO_LV).length + '개 · 누를 때마다 10개씩 (이미 적은 단어는 빼고) ' + (isToday ? '오늘' : d) + ' 날짜에 들어가요' + (AUTO_LV >= 2 ? '<br>잘 맞히는 쉬운 초등 단어(book, apple 등)는 자동으로 정리돼요. 자주 틀리는 단어는 그대로 남겨요.' : '') + '</small></div>' +
     (warn ? '<div class="vmsg warn" id="v-msg">⚠️ <b>"' + esc(warn.bad) + '"</b> 철자가 맞는지 다시 확인해 보세요.' +
       (warn.sugg.length ? ' 혹시 → ' + warn.sugg.map(w => '<span class="vsug" data-act="v-sugg" data-w="' + esc(w) + '">' + esc(w) + '</span>').join(' ') : '') +
       '<br><small>맞는 철자라면 ' + (warn.edit ? '<b>✔ 저장</b>' : '<b>추가</b>') + '를 한 번 더 누르세요.</small></div>'
@@ -2195,7 +2329,7 @@ function addWord(en, ko, date) {
   en = en.trim(); ko = ko.trim();
   const same = WORDS.find(w => w.en.toLowerCase() === en.toLowerCase());
   if (same) { same.ko = ko; return '수정'; }
-  if (WORDS.length >= 500) return '가득';
+  if (WORDS.length >= WORD_MAX) return '가득';
   WORDS.push({ en, ko, date });
   return '추가';
 }
@@ -2204,6 +2338,7 @@ function addWord(en, ko, date) {
 let ABYSS_NEXT = false, lastAbyss = false;   // 무한 심연으로 시작할지
 function startGame(mode) {
   lastMode = mode; const ab = ABYSS_NEXT; ABYSS_NEXT = false; lastAbyss = ab;
+  NEWACT = ab ? {} : Object.assign({}, CHAL);   // 무한 심연에서는 도전 옵션 없음(공정한 순위)
   PLAY = wordsFor(mode);
   if (distinct(PLAY) < 4) { showModes(); return; }
   deck = []; lastWord = null;
@@ -2394,6 +2529,20 @@ overlay.addEventListener('click', e => {
     showGear(gearName(it) + ' 분해! ⭐ +' + sellVal(it));
     return;
   }
+  if (act === 'cos') { showCos(''); return; }
+  if (act === 'cos-pick') { const k = t.dataset.k, id = t.dataset.id; if (COS[k] && (!id || META.cos.own[k + ':' + id])) { META.cos.sel[k] = id; saveMeta(); } showCos(''); return; }
+  if (act === 'cos-buy') {
+    const k = t.dataset.k, it = COS[k] && COS[k].items.find(x => x.id === t.dataset.id);
+    if (!it || META.cos.own[k + ':' + it.id]) { showCos(''); return; }
+    if (META.stars < it.cost) { sfx('error'); showCos('별이 부족해요.'); return; }
+    META.stars -= it.cost; META.cos.own[k + ':' + it.id] = true; META.cos.sel[k] = it.id; saveMeta(); sfx('buy');
+    showCos(it.name + ' 구입 완료! 바로 적용했어요.'); return;
+  }
+  if (act === 'chal') {
+    const c = CHALS.find(x => x.id === t.dataset.id);
+    if (c) { if (CHAL[c.id]) delete CHAL[c.id]; else { for (const o of CHALS) if (o.grp && o.grp === c.grp) delete CHAL[o.id]; CHAL[c.id] = true; } saveChal(); }
+    showModes(); return;
+  }
   if (act === 'sw') { const id = t.dataset.id; if (!id || META.unlocked[id]) { META.start = id; saveMeta(); } showModes(); return; }
   if (act === 'buy') {
     const it = SHOP_ITEMS.find(x => x.id === t.dataset.id), lv = META[it.id], cost = it.cost(lv);
@@ -2418,6 +2567,23 @@ overlay.addEventListener('click', e => {
   if (act === 'dprev') { vocabDate = shiftDate(vocabDate || todayStr(), -1); showVocab(''); return; }
   if (act === 'dnext') { vocabDate = shiftDate(vocabDate || todayStr(), 1); showVocab(''); return; }
   if (act === 'dtoday') { vocabDate = todayStr(); showVocab(''); return; }
+  if (act === 'auto-lv') { AUTO_LV = +t.dataset.lv; try { localStorage.setItem(AUTO_KEY, String(AUTO_LV)); } catch (e) {} showVocab(''); return; }
+  if (act === 'auto-add') {
+    let pruned = [];
+    if (AUTO_LV >= 2) {   // 중등·고등으로 올라가면 잘 맞히는 쉬운(초등) 단어는 자동으로 정리 (자주 틀리는 단어는 유지)
+      pruned = WORDS.filter(easyPrunable);
+      for (const w of pruned) WORDS.splice(WORDS.indexOf(w), 1);
+    }
+    const room = WORD_MAX - WORDS.length;
+    if (room <= 0) { showVocab('단어는 최대 ' + WORD_MAX + '개까지 넣을 수 있어요. 안 쓰는 단어를 지워 주세요.'); return; }
+    const rem = shuffle(wbRemain(AUTO_LV));
+    if (!rem.length) { if (pruned.length) saveWords(); showVocab(WB_NAME[AUTO_LV] + ' 단어를 모두 추가했어요! 다른 등급을 골라 보세요.'); return; }
+    const pick = rem.slice(0, Math.min(10, room)), d = vocabDate || todayStr();
+    for (const x of pick) WORDS.push({ en: x.en, ko: x.ko, date: d });
+    saveWords(); sfx('buy');
+    showVocab(WB_NAME[AUTO_LV] + ' 단어 ' + pick.length + '개 추가: ' + pick.map(x => x.en).join(', ') + (pruned.length ? ' · 쉬운 단어 ' + pruned.length + '개 정리: ' + pruned.map(w => w.en).join(', ') : ''));
+    return;
+  }
   if (act === 'add') {
     const en = normEn(document.getElementById('v-en').value), ko = normKo(document.getElementById('v-ko').value);
     if (!en.trim() || !ko.trim()) { showVocab('영어와 뜻을 모두 입력해 주세요.'); return; }
@@ -2427,7 +2593,7 @@ overlay.addEventListener('click', e => {
     spellWarned = '';
     const r = addWord(en, ko, vocabDate || todayStr());
     saveWords();
-    showVocab(r === '가득' ? '단어는 최대 500개까지 넣을 수 있어요.' : '"' + en.trim() + '" ' + (r === '수정' ? '이미 있는 단어라 뜻만 수정했어요.' : '추가했어요!'));
+    showVocab(r === '가득' ? '단어는 최대 ' + WORD_MAX + '개까지 넣을 수 있어요.' : '"' + en.trim() + '" ' + (r === '수정' ? '이미 있는 단어라 뜻만 수정했어요.' : '추가했어요!'));
     document.getElementById('v-en').focus();
     return;
   }
@@ -2722,8 +2888,8 @@ function update(dt) {
   const T = G.bossKills, AB = G.abyss ? Math.pow(B.abyss_grow, Math.max(0, T - 9)) : 1;   // (무한 심연은 10층부터 층마다 AB배 강해짐)
   // 보스를 잡을 때마다 일반 몹이 한 단계씩 강해짐 (체력·공격·속도·크기·수가 늘고 색도 달라짐)
   const RKm = RANKS[G.rank || 0];   // 선택한 등급에 따른 적 강화
-  if (G.spawnT <= 0 && G.enemies.length < Math.min(G.abyss ? 220 : 1e9, Math.round((50 + 4 * T) * RKm.cap * B.en_capMul))) {
-    G.spawnT = Math.max(0.2, (B.en_spawn - G.time / 150 - G.level * 0.02) * Math.max(G.abyss ? .4 : -9, 1 - 0.06 * T) * RKm.spawn) * B.en_spawnMul;   // 몹 수는 2/3로, 대신 체력은 아래에서 늘림
+  if (G.spawnT <= 0 && G.enemies.length < Math.min(G.abyss ? 220 : 1e9, Math.round((50 + 4 * T) * RKm.cap * B.en_capMul * (ACT.swarm ? 2 : 1)))) {
+    G.spawnT = Math.max(0.2, (B.en_spawn - G.time / 150 - G.level * 0.02) * Math.max(G.abyss ? .4 : -9, 1 - 0.06 * T) * RKm.spawn) * B.en_spawnMul * (ACT.swarm ? 0.5 : 1);   // 몹 수는 2/3로, 대신 체력은 아래에서 늘림
     const side = Math.floor(Math.random() * 4);
     let x, y;
     if (side === 0) { x = rand(0, W); y = -20; }
@@ -2739,7 +2905,7 @@ function update(dt) {
   }
 
   // --- 적 이동 및 접촉 피해 ---
-  if (G.gear.regen > 0) p.hp = Math.min(p.maxHp, p.hp + G.gear.regen * dt);   // 목걸이: 체력 재생
+  if (G.gear.regen > 0 && !ACT.nohl) p.hp = Math.min(p.maxHp, p.hp + G.gear.regen * dt);   // 목걸이: 체력 재생
   const armorPct = Math.min(B.up_armorCap, B.up_armor * G.armorLv + 0.04 * META.armor + G.gear.armor);
   for (const e of G.enemies) {
     const ex = p.x - e.x, ey = p.y - e.y, d = Math.hypot(ex, ey) || 1;
@@ -2968,7 +3134,7 @@ function update(dt) {
     if (G.petHealT <= 0) {
       G.petHealT = B.pet_healCd * OC('pet');
       const hv = (G.evo.pet ? B.pet_evoHeal : B.pet_heal) * cnt;
-      if (p.hp < p.maxHp) { p.hp = Math.min(p.maxHp, p.hp + hv); G.texts.push({ x: p.x, y: p.y - 30, t: '🧚 +' + Math.round(hv), c: '#2ec4b6', life: 1 }); }
+      if (p.hp < p.maxHp && !ACT.nohl) { p.hp = Math.min(p.maxHp, p.hp + hv); G.texts.push({ x: p.x, y: p.y - 30, t: '🧚 +' + Math.round(hv), c: '#2ec4b6', life: 1 }); }
       if (!G.parts) G.parts = [];
       for (const pet of G.pets) for (let k = 0; k < 6 && G.parts.length < 240; k++) { const aa = Math.random() * 6.283; G.parts.push({ x: pet.x, y: pet.y, vx: (p.x - pet.x) * 1.6 + Math.cos(aa) * 30, vy: (p.y - pet.y) * 1.6 + Math.sin(aa) * 30 - 20, life: .5 + Math.random() * .3, max: .8, r: 2.5, c: '120,255,220' }); }
       sfx('shieldup');
@@ -2995,7 +3161,7 @@ function update(dt) {
   // 보스 처치 보상: 체력 30% 회복 + 20XP
   if (bossDead) {
     G.bossKills += bossDead;
-    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.3);
+    if (!ACT.nohl) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.3);
     G.xp += 20 * bossDead;
     G.texts.push({ x: p.x, y: p.y - 56, t: '👹 적들이 더 강해졌어요!', c: '#ff4d6d', life: 2 });
     const dropMsg = dropGear(bossDead);
@@ -3023,6 +3189,7 @@ function updateQuestion(dt) {
   const q = G.q, p = G.player;
 
   // 정답 처리 직후 잠깐 피드백을 보여준 뒤 다음 문제 출제
+  if (q.ear && !q.done) { q.sayT -= dt; if (q.sayT <= 0) { q.sayT = 3; speak(q.word.en); } }   // 듣기 문제: 3초마다 다시 들려줌
   if (q.done) {
     q.feedback -= dt;
     if (q.feedback <= 0) { nextQuestion(); sayQuestion(); }
@@ -3452,6 +3619,7 @@ function render() {
 
   // 4) 적: 단계(보스를 잡은 수)가 올라갈수록 색이 바뀌고 가시가 늘어남
   for (const e of G.enemies) {
+    if (ACT.dark && !e.boss) { const dd = Math.hypot(p.x - e.x, p.y - e.y); if (dd > 330) continue; ctx.globalAlpha = dd > 190 ? 1 - (dd - 190) / 140 : 1; }   // 시야 제한: 멀수록 흐려지다 사라짐
     const tr = e.tier || 0, t = Math.min(4, Math.ceil(tr / 2)), bi = G.abyss ? ((e.tier || 1) - 1) % 10 : Math.min(9, Math.max(0, (e.tier || 1) - 1));
     const dxp = p.x - e.x, dyp = p.y - e.y, dp = Math.hypot(dxp, dyp) || 1, lx = dxp / dp, ly = dyp / dp;   // 플레이어를 바라보는 방향
     ctx.fillStyle = 'rgba(10,10,50,.2)'; ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r * .95, e.r * .95, e.r * .32, 0, 0, 7); ctx.fill();   // 그림자
@@ -3520,6 +3688,7 @@ function render() {
     }
   }
 
+  ctx.globalAlpha = 1;
   // 5) 회전 구슬 / 마법탄
   for (const o of (G.orbs || [])) {
     const ang = Math.atan2(o.y - p.y, o.x - p.x), rad = Math.hypot(o.x - p.x, o.y - p.y), evo = G.evo.orbit;
@@ -3567,7 +3736,18 @@ function render() {
   drawBreaths();   // 최종 보스 브레스
   // 6) 플레이어
   ctx.globalAlpha = (p.invuln > 0 && Math.floor(G.time * 20) % 2) ? 0.4 : 1;
-  drawPlayer(p, pid, pch, T);
+  { const au = cosItem('aura'), sk = cosItem('skin'), tg = cosItem('tag');
+    if (au) {   // 오라: 발밑 고리 + 빙글 도는 빛 알갱이
+      const ac = i => au.c || ('hsl(' + Math.floor((T * 80 + i * 60) % 360) + ',90%,65%)'), a0 = ctx.globalAlpha;
+      ctx.lineWidth = 2; ctx.strokeStyle = ac(0); ctx.globalAlpha = a0 * .4; ctx.beginPath(); ctx.ellipse(p.x, p.y + p.r * .9, p.r * 1.9, p.r * .7, 0, 0, 7); ctx.stroke();
+      for (let i = 0; i < 6; i++) { const a = T * 1.8 + i * Math.PI / 3, rr = p.r * 1.9 + Math.sin(T * 3 + i) * 3; ctx.globalAlpha = a0 * .9; ctx.fillStyle = ac(i); ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * rr, p.y + p.r * .3 + Math.sin(a) * rr * .5, 3, 0, 7); ctx.fill(); }
+      ctx.globalAlpha = a0;
+    }
+    if (sk) ctx.filter = sk.f;
+    drawPlayer(p, pid, pch, T);
+    if (sk) ctx.filter = 'none';
+    if (tg) { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; smallText(tg.name, p.x, p.y - p.r - 16, '#fff', 11); }
+  }
   ctx.globalAlpha = 1;
 
   // 6-2) 보호막
@@ -3582,8 +3762,9 @@ function render() {
   ctx.globalAlpha = 1;
 
   // 7) 가운데 영어 단어 + 카운트다운 숫자 (캐릭터/적 위에 표시해서 항상 보이게)
-  fitFont(q.top, 130, q.done ? 30 : 36);
-  outlinedText(q.top, W / 2, q.done ? H / 2 - 20 : H / 2 - 12, '#1d2b64', '#fff');
+  const topTxt = (q.ear && !q.done && VOICE.on) ? '🔊 들어보세요' : q.top;
+  fitFont(topTxt, 130, q.done ? 30 : 36);
+  outlinedText(topTxt, W / 2, q.done ? H / 2 - 20 : H / 2 - 12, '#1d2b64', '#fff');
   if (q.done) {
     fitFont(q.bottom, 130, 30);
     outlinedText(q.bottom, W / 2, H / 2 + 20, '#1ba54a', '#fff');
