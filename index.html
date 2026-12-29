@@ -568,6 +568,9 @@ const WORD_MAX = 1000;   // 단어장 최대 단어 수
 // ※ 이 비밀번호는 화면 속 코드에 들어 있어서 보안용이 아니라 아이들이 실수로 못 들어가게 하는 용도예요.
 const ADMIN_PW = '184700';
 let ADMIN = false, ADMIN_RUN = false, ADMIN_SNAP = null;
+const canPay = c => ADMIN || META.stars >= c;   // 관리자는 별이 무한(구입해도 줄지 않음)
+const pay = c => { if (!ADMIN) META.stars -= c; };
+const starsTxt = () => ADMIN ? '∞ (관리자)' : META.stars;
 const ADM_KEY = 'wordSurvivorAdminCfg';
 const STAT_MAX = { dmg: 8, armor: 5, hp: 8, speed: 5 };
 const STAT_NAME = { dmg: '⚔️ 공격력', armor: '🛡️ 방어도', hp: '❤️ 최대 체력', speed: '👟 이동 속도' };
@@ -1601,12 +1604,12 @@ function showTitle() {
     (ti >= 0 ? '<span class="badge" style="color:' + RANKS[ti].color + '">🏆 ' + rankTitle(ti) + '</span>' : '<span class="badge" style="opacity:.6">🏆 칭호 없음 (같은 등급 3번 클리어!)</span>') + '</div>' +
     '<div class="stats">' + stat(learned + '개', '📖 학습한 단어 (단어장 ' + WORDS.length + '개 중)') + stat(studyStreak() + '일', '\uE001 연속 학습') + stat(META.days.length + '일', '📅 총 학습일') +
       stat(META.totalCorrect, '✅ 총 정답') + stat(META.clears + '회', '🏆 클리어') + '</div>' +
-    '<div class="dcols"><div class="dbox"><h3>⬆ 내 업그레이드 (성장 상점)</h3>' + ups + '<div class="drow"><span>⭐ 보유 별</span><i>' + META.stars + '</i></div></div>' +
+    '<div class="dcols"><div class="dbox"><h3>⬆ 내 업그레이드 (성장 상점)</h3>' + ups + '<div class="drow"><span>⭐ 보유 별</span><i>' + starsTxt() + '</i></div></div>' +
     '<div class="dbox"><h3>🎒 착용 장비</h3>' + eqs + '</div></div>' +
     '<div class="btns"><div class="btn" data-act="modes">게임 시작</div>' + (abyssOpen() ? '<div class="btn" data-act="abyss" style="background:linear-gradient(#a64dff,#5a1fb0)">🌋 무한 심연</div>' : '<div class="btn alt" data-act="abyss" style="opacity:.55" title="아크네메시스 클리어 시 열려요">🔒 무한 심연</div>') + '<div class="btn alt" data-act="ranks">🏅 등급 선택</div>' + (abyssOpen() ? '<div class="btn alt" data-act="abyss-rank">👑 순위</div>' : '') + '</div>' +
     '<div class="btns" style="margin-top:calc(1.4 * var(--u))"><div class="btn sm alt" data-act="shop">⭐ 성장 상점</div><div class="btn sm alt" data-act="cos">✨ 꾸미기</div><div class="btn sm alt" data-act="gear">🎒 장비 (' + META.gear.bag.length + ')</div><div class="btn sm alt" data-act="chars">🧙 캐릭터</div><div class="btn sm alt" data-act="vocab">📖 단어장 (' + WORDS.length + '개)</div><div class="btn sm alt" data-act="sync">' + (SYNC.uid ? '☁️ ' + esc(SYNC.id) : '☁️ 계정 동기화') + '</div><div class="btn sm alt" data-act="backup">💾 백업·옮기기</div><div class="btn sm alt" data-act="help">❓ 방법</div></div>' +
     (STORAGE_OK ? '' : '<p style="color:#ffb703;font-size:calc(1.6 * var(--u));margin-top:calc(1 * var(--u))">⚠ 이 방식으로 연 화면에서는 기록이 저장되지 않아요. 💾 백업으로 옮기거나 파일을 직접 크롬으로 열어 주세요.</p>') +
-    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v71 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
+    '<p style="font-size:calc(1.2 * var(--u));opacity:.55;margin-top:calc(1 * var(--u))">v72 · 관리자 모드 <span data-act="admin" style="cursor:pointer;opacity:.7" title="관리자">🔧</span></p></div>');
   onTitle = true;
 }
 // ---------- 관리자 화면 ----------
@@ -1833,16 +1836,16 @@ function showShop(msg) {
     let dots = '';
     for (let k = 0; k < it.max; k++) dots += '<span class="dot' + (k < lv ? ' on' : '') + '"></span>';
     rows += '<div class="srow"><div class="sic">' + it.icon + '</div><div class="sinfo"><b>' + it.name + ' <small style="display:inline">Lv.' + lv + '/' + it.max + '</small></b><small>' + it.desc + '</small><div>' + dots + '</div></div>' +
-      (maxed ? '<div class="sbuy done">MAX</div>' : '<div class="sbuy' + (META.stars >= cost ? '' : ' off') + '" data-act="buy" data-id="' + it.id + '">⭐ ' + cost + '</div>') + '</div>';
+      (maxed ? '<div class="sbuy done">MAX</div>' : '<div class="sbuy' + (canPay(cost) ? '' : ' off') + '" data-act="buy" data-id="' + it.id + '">⭐ ' + cost + '</div>') + '</div>';
   }
   let wchips = '';
   for (const id of WEAPON_IDS) {
     const u = UPS.find(x => x.id === id);
     if (META.unlocked[id]) wchips += '<div class="wchip on">✔ ' + u.icon + ' ' + u.name + '</div>';
-    else wchips += '<div class="wchip' + (META.stars >= WEAPON_UNLOCK_COST ? '' : ' off') + '" data-act="unlock" data-id="' + id + '">🔒 ' + u.icon + ' ' + u.name + ' ⭐' + WEAPON_UNLOCK_COST + '</div>';
+    else wchips += '<div class="wchip' + (canPay(WEAPON_UNLOCK_COST) ? '' : ' off') + '" data-act="unlock" data-id="' + id + '">🔒 ' + u.icon + ' ' + u.name + ' ⭐' + WEAPON_UNLOCK_COST + '</div>';
   }
   showOverlay('<div class="panel shop"><h2>⭐ 성장 상점</h2>' +
-    '<div class="stars">보유 ⭐ ' + META.stars + '</div>' +
+    '<div class="stars">보유 ⭐ ' + starsTxt() + '</div>' +
     '<div class="vmsg">' + esc(msg || '별은 한 판이 끝날 때마다 쌓여요. 정답을 맞힐수록 많이 받아요!') + '</div>' +
     rows +
     '<p style="margin:calc(.8 * var(--u)) 0 0;font-size:calc(1.5 * var(--u))">시작 무기 해금 <small style="opacity:.7">(해금하면 게임 시작 화면에서 시작 무기로 고를 수 있어요)</small></p>' +
@@ -1859,11 +1862,11 @@ function showCos(msg) {
     for (const it of g.items) {
       const own = META.cos.own[k + ':' + it.id];
       chips += own ? '<div class="wchip' + (META.cos.sel[k] === it.id ? ' sel' : '') + '" data-act="cos-pick" data-k="' + k + '" data-id="' + it.id + '">' + it.name + '</div>'
-        : '<div class="wchip' + (META.stars >= it.cost ? '' : ' off') + '" data-act="cos-buy" data-k="' + k + '" data-id="' + it.id + '">🔒 ' + it.name + ' ⭐' + it.cost + '</div>';
+        : '<div class="wchip' + (canPay(it.cost) ? '' : ' off') + '" data-act="cos-buy" data-k="' + k + '" data-id="' + it.id + '">🔒 ' + it.name + ' ⭐' + it.cost + '</div>';
     }
     html += '<p style="margin:calc(1 * var(--u)) 0 calc(.2 * var(--u));font-size:calc(1.6 * var(--u))">' + g.label + '</p><div class="wgrid">' + chips + '</div>';
   }
-  showOverlay('<div class="panel shop"><h2>✨ 꾸미기</h2><div class="stars">보유 ⭐ ' + META.stars + '</div><div class="vmsg">' + esc(msg || '꾸미기는 능력치에는 영향이 없어요. 멋지게 꾸며 보세요!') + '</div>' + html +
+  showOverlay('<div class="panel shop"><h2>✨ 꾸미기</h2><div class="stars">보유 ⭐ ' + starsTxt() + '</div><div class="vmsg">' + esc(msg || '꾸미기는 능력치에는 영향이 없어요. 멋지게 꾸며 보세요!') + '</div>' + html +
     '<div class="btns"><div class="btn sm" data-act="back">← 돌아가기</div></div>' + KEYHINT + '</div>');
 }
 // ---------- 캐릭터 화면: 고르기 / 별로 구입 ----------
@@ -1875,9 +1878,9 @@ function showChars(msg) {
     rows += '<div class="srow"><div class="sic">' + cIcon(c) + '</div><div class="sinfo"><b style="color:' + (sel ? '#ffd23f' : '#fff') + '">' + c.name + (sel ? ' ✔ 선택됨' : '') + '</b>' +
       '<small>시작 무기: ' + w.icon + ' ' + w.name + ' · ' + c.desc + '</small><small style="color:#7CFC7C">⭐ 고유 능력 — ' + c.passive + '</small><small style="color:#ffb703">🔥 고유 무기(' + w.name + ') 강화: 피해 +' + Math.round((B.own_dmg - 1) * 100) + '%, 재사용 ' + Math.round((1 - B.own_cd) * 100) + '% 빠름</small></div>' +
       (sel ? '<div class="sbuy done">선택됨</div>' : own ? '<div class="sbuy" data-act="c-pick" data-id="' + id + '">선택</div>'
-        : '<div class="sbuy' + (META.stars >= c.cost ? '' : ' off') + '" data-act="c-buy" data-id="' + id + '">⭐ ' + c.cost + '</div>') + '</div>';
+        : '<div class="sbuy' + (canPay(c.cost) ? '' : ' off') + '" data-act="c-buy" data-id="' + id + '">⭐ ' + c.cost + '</div>') + '</div>';
   }
-  showOverlay('<div class="panel shop"><h2>🧙 캐릭터</h2><div class="stars">보유 ⭐ ' + META.stars + '</div>' +
+  showOverlay('<div class="panel shop"><h2>🧙 캐릭터</h2><div class="stars">보유 ⭐ ' + starsTxt() + '</div>' +
     '<div class="vmsg">' + esc(msg || '캐릭터마다 시작 무기와 능력이 달라요. 장비와 성장 상점은 모든 캐릭터가 함께 써요!') + '</div>' + rows +
     '<div class="btns"><div class="btn sm" data-act="c-back">← 돌아가기</div></div>' + KEYHINT + '</div>');
 }
@@ -2503,8 +2506,8 @@ overlay.addEventListener('click', e => {
   if (act === 'c-buy') {
     const id = t.dataset.id, c = CHARS[id];
     if (!c || META.chars[id]) return;
-    if (META.stars < c.cost) { sfx('error'); showChars('별이 부족해요. 게임을 더 해서 모아 보세요!'); return; }
-    META.stars -= c.cost; META.chars[id] = true; META.char = id; META.start = ''; saveMeta(); sfx('buy');
+    if (!canPay(c.cost)) { sfx('error'); showChars('별이 부족해요. 게임을 더 해서 모아 보세요!'); return; }
+    pay(c.cost); META.chars[id] = true; META.char = id; META.start = ''; saveMeta(); sfx('buy');
     showChars(c.name + ' 합류! 바로 선택했어요.');
     return;
   }
@@ -2516,8 +2519,8 @@ overlay.addEventListener('click', e => {
     if (act === 'g-up') {   // 별로 강화: 실패 없이 +1씩, 최대 +3
       if (upOf(it) >= UP_MAX) { showGear('이미 최대 강화예요!'); return; }
       const cost = upCost(it);
-      if (META.stars < cost) { sfx('error'); showGear('별이 부족해요! (⭐' + cost + ' 필요, 지금 ⭐' + META.stars + ')'); return; }
-      META.stars -= cost; it.up = upOf(it) + 1; saveMeta(); sfx('levelup');
+      if (!canPay(cost)) { sfx('error'); showGear('별이 부족해요! (⭐' + cost + ' 필요, 지금 ⭐' + starsTxt() + ')'); return; }
+      pay(cost); it.up = upOf(it) + 1; saveMeta(); sfx('levelup');
       showGear('✨ ' + gearNameR(it) + ' 강화 성공! ' + gearText(it.slot, effVal(it)));
       return;
     }
@@ -2534,8 +2537,8 @@ overlay.addEventListener('click', e => {
   if (act === 'cos-buy') {
     const k = t.dataset.k, it = COS[k] && COS[k].items.find(x => x.id === t.dataset.id);
     if (!it || META.cos.own[k + ':' + it.id]) { showCos(''); return; }
-    if (META.stars < it.cost) { sfx('error'); showCos('별이 부족해요.'); return; }
-    META.stars -= it.cost; META.cos.own[k + ':' + it.id] = true; META.cos.sel[k] = it.id; saveMeta(); sfx('buy');
+    if (!canPay(it.cost)) { sfx('error'); showCos('별이 부족해요.'); return; }
+    pay(it.cost); META.cos.own[k + ':' + it.id] = true; META.cos.sel[k] = it.id; saveMeta(); sfx('buy');
     showCos(it.name + ' 구입 완료! 바로 적용했어요.'); return;
   }
   if (act === 'chal') {
@@ -2547,16 +2550,16 @@ overlay.addEventListener('click', e => {
   if (act === 'buy') {
     const it = SHOP_ITEMS.find(x => x.id === t.dataset.id), lv = META[it.id], cost = it.cost(lv);
     if (lv >= it.max) { sfx('error'); showShop('이미 최대 레벨이에요.'); return; }
-    if (META.stars < cost) { sfx('error'); showShop('별이 부족해요. 게임을 더 해서 모아 보세요!'); return; }
-    META.stars -= cost; META[it.id]++; saveMeta(); sfx('buy');
+    if (!canPay(cost)) { sfx('error'); showShop('별이 부족해요. 게임을 더 해서 모아 보세요!'); return; }
+    pay(cost); META[it.id]++; saveMeta(); sfx('buy');
     showShop(it.name + ' Lv.' + META[it.id] + ' 강화 완료!');
     return;
   }
   if (act === 'unlock') {
     const id = t.dataset.id, u = UPS.find(x => x.id === id);
     if (META.unlocked[id]) return;
-    if (META.stars < WEAPON_UNLOCK_COST) { sfx('error'); showShop('별이 부족해요. 게임을 더 해서 모아 보세요!'); return; }
-    META.stars -= WEAPON_UNLOCK_COST; META.unlocked[id] = true; saveMeta(); sfx('buy');
+    if (!canPay(WEAPON_UNLOCK_COST)) { sfx('error'); showShop('별이 부족해요. 게임을 더 해서 모아 보세요!'); return; }
+    pay(WEAPON_UNLOCK_COST); META.unlocked[id] = true; saveMeta(); sfx('buy');
     showShop(u.name + ' 해금! 게임 시작 화면에서 시작 무기로 고를 수 있어요.');
     return;
   }
